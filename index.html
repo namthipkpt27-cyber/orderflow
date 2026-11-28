@@ -3378,7 +3378,7 @@ tr.bulk-sel .bulk-chk{background:#2563eb;border-color:#2563eb}
     if (i >= 0) { stock = orders[i].items || []; orders.splice(i, 1); }
     if (panel.style.display === 'block') render();
   };
-
+    window.__stk = { get: () => stock, render: () => render(), picker: () => renderPicker(), flush: () => { clearTimeout(timer); return save(); } };
   const _s = window.ahShow;
   window.ahShow = function (n) {
     _s.apply(this, arguments);
@@ -3510,6 +3510,134 @@ tr.bulk-sel .bulk-chk{background:#2563eb;border-color:#2563eb}
     renderPicker();
     if ($('stkMsg')) $('stkMsg').textContent = '';
   };
+})();
+</script>
+<script>
+// ===== แก้สต็อกเด้งกลับ: รวมค่าจากฐานข้อมูลก่อนบันทึกทุกครั้ง =====
+(function () {
+  const SID = '__stock__';
+  const stk = () => window.__stk;
+  let base = null;
+  let chain = Promise.resolve();
+
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const toMap = items => { const m = {}; (items || []).forEach(x => { m[x.id] = clone(x); }); return m; };
+  const n = v => Number(v) || 0;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const queue = fn => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };
+
+  async function getRemote() {
+    const { data, error } = await db.from('lao_orders').select('data').eq('id', SID).maybeSingle();
+    if (error) return null;
+    return (data && data.data && data.data.items) || [];
+  }
+
+  function reconcile(local, remote) {
+    const lMap = {}, rMap = {};
+    local.forEach(l => { lMap[l.id] = l; });
+    remote.forEach(r => { rMap[r.id] = r; });
+    const out = [];
+    remote.forEach(r => {
+      const b = base[r.id], l = lMap[r.id];
+      if (!l) { if (!b) out.push(clone(r)); return; }
+      const m = clone(r);
+      Object.keys(l).forEach(k => {
+        if (k !== 'qty' && (!b || !same(l[k], b[k]))) m[k] = l[k];
+      });
+      m.qty = Math.max(0, n(r.qty) + (b ? n(l.qty) - n(b.qty) : 0));
+      out.push(m);
+    });
+    local.forEach(l => { if (!rMap[l.id] && !base[l.id]) out.push(clone(l)); });
+    return out;
+  }
+
+  function applyLocal(local, out, snap) {
+    const oMap = {};
+    out.forEach(m => { oMap[m.id] = m; });
+    for (let i = local.length - 1; i >= 0; i--) {
+      const l = local[i], m = oMap[l.id];
+      if (!m) { if (snap[l.id] !== undefined) local.splice(i, 1); continue; }
+      Object.keys(m).forEach(k => {
+        if (k === 'qty') {
+          const s = snap[l.id];
+          l.qty = s === undefined ? m.qty : Math.max(0, n(l.qty) + (m.qty - s));
+        } else l[k] = m[k];
+      });
+    }
+    const have = {};
+    local.forEach(l => { have[l.id] = true; });
+    out.forEach(m => { if (!have[m.id]) local.push(clone(m)); });
+  }
+
+  function refreshUI() {
+    const s = stk();
+    if (s) { s.render(); s.picker(); }
+  }
+
+  async function doWrite(payload, opts, realUpsert) {
+    const local = payload.data.items || [];
+    const remote = await getRemote();
+    if (remote === null) return { error: { message: 'ອ່ານສະຕັອກຈາກຖານຂໍ້ມູນບໍ່ໄດ້' } };
+    const snap = {};
+    local.forEach(l => { snap[l.id] = n(l.qty); });
+    const out = reconcile(local, remote);
+    const merged = Object.assign({}, payload, { data: Object.assign({}, payload.data, { items: out }) });
+    const res = await realUpsert(merged, opts);
+    if (!res || !res.error) {
+      base = toMap(out);
+      applyLocal(local, out, snap);
+      refreshUI();
+    }
+    return res;
+  }
+
+  async function refresh() {
+    const s = stk();
+    if (!s || base === null || !db) return;
+    const remote = await getRemote();
+    if (remote === null) return;
+    const local = s.get();
+    const snap = {};
+    local.forEach(l => { snap[l.id] = n(l.qty); });
+    const out = reconcile(local, remote);
+    base = toMap(remote);
+    applyLocal(local, out, snap);
+    refreshUI();
+  }
+  const kick = () => queue(refresh).catch(() => {});
+
+  if (db) {
+    const realFrom = db.from.bind(db);
+    db.from = function (table) {
+      const q = realFrom(table);
+      if (table === 'lao_orders') {
+        const realUpsert = q.upsert.bind(q);
+        q.upsert = function (payload, opts) {
+          if (base === null || !payload || Array.isArray(payload) || payload.id !== SID) return realUpsert(payload, opts);
+          return queue(() => doWrite(payload, opts, realUpsert));
+        };
+      }
+      return q;
+    };
+  }
+
+  const _lo = loadOrders;
+  loadOrders = async function () {
+    base = null;
+    await _lo.apply(this, arguments);
+    const remote = db ? await getRemote() : null;
+    base = remote === null ? null : toMap(remote);
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    const s = stk();
+    if (document.visibilityState === 'visible') kick();
+    else if (s && base !== null) s.flush();
+  });
+  const _s = window.ahShow;
+  window.ahShow = function (name) { _s.apply(this, arguments); if (name === 'stock') kick(); };
+  const _o = openEditModal;
+  openEditModal = function () { _o.apply(this, arguments); kick(); };
 })();
 </script>
 
