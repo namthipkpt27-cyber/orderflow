@@ -3977,7 +3977,7 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   };
 })();
 </script>
-    <style>
+<style>
 #prArea{display:none}
 #prArea .pr{font-family:'Noto Sans Lao',sans-serif;color:#000;line-height:1.35}
 #prArea .c{text-align:center}
@@ -3986,6 +3986,8 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
 #prArea hr{border:0;border-top:1px dashed #000;margin:6px 0}
 #prArea .pg{break-after:page;page-break-after:always}
 #prArea .pg:last-child{break-after:auto;page-break-after:auto}
+#prArea .stk{display:flex;flex-direction:column;height:100%}
+#prArea .stk .cod{margin-top:auto;border-top:1px dashed #000;padding-top:2px;text-align:center;font-size:10px}
 @media print{
   html,body{background:#fff!important}
   body>*:not(#prArea){display:none!important}
@@ -3995,36 +3997,48 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
 <style id="prPage"></style>
 <div id="prArea"></div>
 <script>
-// ===== ระบบปริ้นท์ (บิล / ใบแปะหน้าพัสดุ) + พิมพ์หลายออเดอร์ =====
+// ===== ระบบปริ้นท์: สติกเกอร์ 40x50 / บิล 58 มม. + พิมพ์หลายออเดอร์ + COD =====
 (function () {
   const $ = id => document.getElementById(id);
   const E = escapeHtml;
   const QR_URL = 'https://namthipkpt27-cyber.github.io/orderflow/qr.jpg';
   const KEY = 'orderflow_print_opts';
-  const W = { '58': 54, '80': 74 };
-  let opts = { size: '80', mode: 'bill', qr: true };
+
+  // เพิ่มขนาดใหม่: เติมบรรทัดตามรูปแบบนี้
+  // สติกเกอร์ (มี h = ความสูง):  '50x30': { t: '50×30 ມມ', w: 50, h: 30 },
+  // ม้วนต่อเนื่อง (ไม่มี h):      '58': { t: '58 ມມ', w: 58 }
+  const SIZES = {
+    '40x50': { t: '40×50 ມມ', w: 40, h: 50 },
+    '58': { t: '58 ມມ', w: 58 }
+  };
+
+  let opts = { mode: 'label', lsize: '40x50', bsize: '58', qr: true };
   try { Object.assign(opts, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  if (!SIZES[opts.lsize]) opts.lsize = '40x50';
+  if (!SIZES[opts.bsize] || SIZES[opts.bsize].h) opts.bsize = '58';
   let target = null;
   let bpRender = null;
 
   const payOf = o => o.payStatus || ((Number(o.deposit) || 0) > 0 ? 'deposit' : 'unpaid');
   const pieces = o => (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 0), 0);
+  const dueOf = o => payOf(o) === 'paid' ? 0 : Math.max(0, calculateOrderSales(o) - Math.max(0, Number(o.deposit) || 0));
+  const curSize = () => SIZES[opts.mode === 'bill' ? opts.bsize : opts.lsize];
   function save() { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (e) {} }
 
   function billHTML(o) {
     const sales = calculateOrderSales(o);
     const dep = Math.max(0, Number(o.deposit) || 0);
     const paid = payOf(o) === 'paid';
-    const due = paid ? 0 : Math.max(0, sales - dep);
-    const fs = opts.size === '58' ? 11 : opts.size === '80' ? 12 : 14;
+    const due = dueOf(o);
+    const isCod = !!o.cod && !paid;
     const d = o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-GB') : '';
     const items = (o.items || []).map((i, n) => {
       const q = Number(i.quantity) || 0, p = Number(i.price) || 0;
       return `<div>${n + 1}. ${E(i.name || '-')}${i.variant ? ' (' + E(i.variant) + ')' : ''}</div>
         <div class="l"><span>&nbsp;&nbsp;&nbsp;x${q} × ${fmt(p)}</span><span>${fmt(q * p)}</span></div>`;
     }).join('');
-    return `<div class="pr" style="font-size:${fs}px">
-      <div class="c b" style="font-size:${fs + 4}px">Wxter.shop</div>
+    return `<div class="pr" style="font-size:11px">
+      <div class="c b" style="font-size:15px">Wxter.shop</div>
       <div class="c">ໃບສັ່ງຊື້ / ໃບຮັບສິນຄ້າ</div><hr>
       <div class="l"><span>ເລກບິນ</span><b>#${E(o.id)}</b></div>
       ${d ? `<div class="l"><span>ວັນທີ</span><span>${d}</span></div>` : ''}
@@ -4033,27 +4047,44 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
       <hr>${items}<hr>
       <div class="l"><span>ລວມຄ່າສິນຄ້າ</span><span>₭ ${fmt(sales)}</span></div>
       ${dep > 0 ? `<div class="l"><span>ຫັກມັດຈຳແລ້ວ</span><span>-₭ ${fmt(dep)}</span></div>` : ''}
-      <div class="l b" style="font-size:${fs + 2}px"><span>${paid ? 'ສະຖານະ' : 'ຍອດທີ່ຕ້ອງໂອນ'}</span><span>${paid ? 'ຈ່າຍແລ້ວ' : '₭ ' + fmt(due)}</span></div>
-      ${opts.qr && !paid ? `<hr><div class="c">ສະແກນ QR ເພື່ອຊຳລະ</div><div class="c"><img src="${QR_URL}" alt="" style="width:${opts.size === 'a4' ? 260 : 190}px;max-width:100%"></div>` : ''}
+      <div class="l b" style="font-size:13px"><span>${paid ? 'ສະຖານະ' : isCod ? 'ເກັບເງິນປາຍທາງ' : 'ຍອດທີ່ຕ້ອງໂອນ'}</span><span>${paid ? 'ຈ່າຍແລ້ວ' : '₭ ' + fmt(due)}</span></div>
+      ${isCod ? '<hr><div class="c">ກະລຸນາຊຳລະເງິນເມື່ອຮັບສິນຄ້າ</div>'
+        : (opts.qr && !paid ? `<hr><div class="c">ສະແກນ QR ເພື່ອຊຳລະ</div><div class="c"><img src="${QR_URL}" alt="" style="width:190px;max-width:100%"></div>` : '')}
       <hr><div class="c">ຂອບໃຈທີ່ໃຊ້ບໍລິການ</div></div>`;
   }
 
-  function labelHTML(o) {
-    const fs = opts.size === '58' ? 13 : opts.size === '80' ? 15 : 22;
-    return `<div class="pr" style="font-size:${fs}px">
+  function stickerHTML(o) {
+    const cod = o.cod ? dueOf(o) : 0;
+    const addr = o.address && o.address.trim() ? E(o.address) : '(ຍັງບໍ່ມີທີ່ຢູ່)';
+    return `<div class="pr stk">
+      <div class="l" style="font-size:10px"><b>#${E(o.id)}</b><span>${pieces(o)} ຊິ້ນ</span></div>
+      <div class="b" style="font-size:14px;margin-top:2px">${E(o.customerName || '-')}</div>
+      ${o.customerPhone ? `<div style="font-size:12px">${E(o.customerPhone)}</div>` : ''}
+      <div style="font-size:11px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word">${addr}</div>
+      ${cod > 0 ? `<div class="cod">COD · ເກັບເງິນປາຍທາງ<div class="b" style="font-size:15px">₭ ${fmt(cod)}</div></div>`
+        : '<div class="cod" style="border:0">ຈາກ: Wxter.shop</div>'}
+    </div>`;
+  }
+
+  function rollLabelHTML(o) {
+    const cod = o.cod ? dueOf(o) : 0;
+    return `<div class="pr" style="font-size:13px">
       <div class="b">ຜູ້ຮັບ:</div>
-      <div class="b" style="font-size:${fs + 5}px">${E(o.customerName || '-')}</div>
-      ${o.customerPhone ? `<div class="b" style="font-size:${fs + 3}px">${E(o.customerPhone)}</div>` : ''}
+      <div class="b" style="font-size:18px">${E(o.customerName || '-')}</div>
+      ${o.customerPhone ? `<div class="b" style="font-size:16px">${E(o.customerPhone)}</div>` : ''}
       <div style="margin-top:6px;white-space:pre-wrap;word-break:break-word">${o.address && o.address.trim() ? E(o.address) : '(ຍັງບໍ່ມີທີ່ຢູ່)'}</div>
+      ${cod > 0 ? `<hr><div class="c b">COD · ເກັບເງິນປາຍທາງ</div><div class="c b" style="font-size:20px">₭ ${fmt(cod)}</div>` : ''}
       <hr><div class="l"><span>ບິນ #${E(o.id)}</span><span>${pieces(o)} ຊິ້ນ</span></div>
       <div>ຈາກ: Wxter.shop</div></div>`;
   }
 
+  const labelHTML = o => curSize().h ? stickerHTML(o) : rollLabelHTML(o);
+
   function applyPage() {
-    const a4 = opts.size === 'a4';
-    $('prPage').textContent =
-      (a4 ? '@page{size:A4;margin:12mm}' : '@page{size:' + opts.size + 'mm auto;margin:2mm}') +
-      '@media print{#prArea{width:' + (a4 ? 'auto' : W[opts.size] + 'mm') + '}}';
+    const s = curSize();
+    $('prPage').textContent = s.h
+      ? `@page{size:${s.w}mm ${s.h}mm;margin:0}@media print{#prArea{width:${s.w}mm}#prArea .pg{width:${s.w}mm;height:${s.h}mm;box-sizing:border-box;padding:2mm;overflow:hidden}}`
+      : `@page{size:${s.w}mm auto;margin:2mm}@media print{#prArea{width:${s.w - 4}mm}}`;
   }
 
   async function run(list) {
@@ -4067,12 +4098,16 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   }
 
   const seg = (k, v, t) => `<button type="button" data-k="${k}" data-v="${v}" style="flex:1;border:0;border-radius:10px;padding:9px 4px;font-size:13px;font-weight:600;font-family:inherit;${String(opts[k]) === v ? 'background:#2563eb;color:#fff' : 'background:#eff6ff;color:#2563eb'}">${t}</button>`;
-  const optHTML = () => `
+  const optHTML = () => {
+    const sk = opts.mode === 'bill' ? 'bsize' : 'lsize';
+    const keys = Object.keys(SIZES).filter(k => opts.mode === 'bill' ? !SIZES[k].h : true);
+    return `
       <div style="font-size:12px;color:#64748b;margin-bottom:4px">ແບບທີ່ພິມ</div>
-      <div style="display:flex;gap:6px;margin-bottom:12px">${seg('mode', 'label', 'ໃບແປະໜ້າພັດສະດຸ')}${seg('mode', 'bill', 'ໃບບິນ')}</div>
-      <div style="font-size:12px;color:#64748b;margin-bottom:4px">ຂະໜາດກະດາດ</div>
-      <div style="display:flex;gap:6px;margin-bottom:12px">${seg('size', '58', '58 ມມ')}${seg('size', '80', '80 ມມ')}${seg('size', 'a4', 'A4')}</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">${seg('mode', 'label', 'ສະຕິກເກີ / ໃບແປະໜ້າ')}${seg('mode', 'bill', 'ໃບບິນ')}</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:4px">ຂະໜາດ</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">${keys.map(k => seg(sk, k, SIZES[k].t)).join('')}</div>
       ${opts.mode === 'bill' ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" class="prQr" ${opts.qr ? 'checked' : ''}> ພິມ QR ຊຳລະເງິນ</label>` : ''}`;
+  };
 
   // ---------- ພິມອໍເດີດຽວ ----------
   document.body.insertAdjacentHTML('beforeend', `
@@ -4127,6 +4162,29 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     wa.parentElement.insertBefore(b, wa);
   }
 
+  // ---------- ຊ່ອງຕິກ COD ໃນໜ້າແກ້ໄຂ ----------
+  function ensureCod() {
+    if ($('editCod')) return;
+    const host = $('editShippingFee').parentElement;
+    const d = document.createElement('div');
+    d.className = 'mt-3';
+    d.innerHTML = '<label class="flex items-center gap-2 font-semibold text-slate-700"><input type="checkbox" id="editCod"> ເກັບເງິນປາຍທາງ (COD)</label><p class="text-[11px] text-slate-400 mt-1">ຍອດ COD = ຄ່າສິນຄ້າ ຫັກຄ່າມັດຈຳ</p>';
+    host.appendChild(d);
+    $('editCod').onchange = e => {
+      const o = orders.find(x => x.id === currentEditingOrderId);
+      if (!o) return;
+      o.cod = e.target.checked;
+      handleAutoSave();
+    };
+  }
+  const _oe = openEditModal;
+  openEditModal = function () {
+    _oe.apply(this, arguments);
+    ensureCod();
+    const o = orders.find(x => x.id === currentEditingOrderId);
+    $('editCod').checked = !!(o && o.cod);
+  };
+
   // ---------- ພິມຫຼາຍອໍເດີ ----------
   const wrap = document.querySelector('#appHome .wrap');
   const grid = document.querySelector('#appHome .ah-grid');
@@ -4170,7 +4228,7 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
         return `<div class="ah-row" data-id="${E(o.id)}" style="cursor:pointer;${on ? 'border:2px solid #2563eb;background:#e8efff' : ''}">
           <div style="display:flex;align-items:center;gap:10px;min-width:0">
             <div style="width:22px;height:22px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:13px;color:#fff;border:1.5px solid #93c5fd;${on ? 'background:#2563eb;border-color:#2563eb' : ''}">${on ? '✓' : ''}</div>
-            <div style="min-width:0"><div style="font-weight:600">${E(o.customerName || 'ບໍ່ລະບຸຊື່')}</div>
+            <div style="min-width:0"><div style="font-weight:600">${E(o.customerName || 'ບໍ່ລະບຸຊື່')}${o.cod ? ' <span style="font-size:11px;color:#c2410c;background:#ffedd5;border-radius:6px;padding:1px 6px">COD</span>' : ''}</div>
             <div class="ah-muted">${E(o.id)} · ${pieces(o)} ຊິ້ນ${noAddr ? ' · <span style="color:#dc2626">ຍັງບໍ່ມີທີ່ຢູ່</span>' : ''}</div></div>
           </div></div>`;
       }).join('') : '<div class="ah-empty">ບໍ່ມີອໍເດີທີ່ສິນຄ້າມາຮອດ (ລອງຕິກ "ສະແດງທຸກອໍເດີ")</div>';
