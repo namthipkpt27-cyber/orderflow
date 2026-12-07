@@ -3650,7 +3650,7 @@ tr.bulk-sel .bulk-chk{background:#2563eb;border-color:#2563eb}
   const _fmt = formatWhatsAppPhone;
   formatWhatsAppPhone = function (p) {
     // ຖ້າມີຕົວອັກສອນ ຫຼື @ ແມ່ນ username ບໍ່ແມ່ນເບີ -> ບໍ່ແປງເປັນເລກ
-    if (/[a-zA-Z@]/.test(p || '')) return '';
+if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     return _fmt(p);
   };
   const ph = document.getElementById('editCustomerPhone');
