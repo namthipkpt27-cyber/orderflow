@@ -3717,6 +3717,35 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   };
 })();
 </script>
+<script>
+// ===== แสดงรายการสินค้าในหน้าแจ้งสินค้ามาถึง =====
+(function () {
+  function addItems() {
+    document.querySelectorAll('#ah-arrived-list .ah-row').forEach(row => {
+      if (row.querySelector('.ar-items')) return;
+      const b = row.querySelector('[onclick^="ahCopy("]');
+      const m = b && b.getAttribute('onclick').match(/ahCopy\('([^']+)'\)/);
+      const o = m && orders.find(x => x.id === m[1]);
+      if (!o) return;
+      const box = document.createElement('div');
+      box.className = 'ar-items';
+      box.style.cssText = 'margin-top:8px;font-size:13px';
+      box.innerHTML = (o.items || []).map(i =>
+        '<div style="display:flex;align-items:center;gap:8px;margin-top:4px">' +
+        (i.image ? '<img src="' + escapeHtml(i.image) + '" style="width:32px;height:32px;object-fit:cover;border-radius:6px;flex:none">' : '') +
+        '<span>' + escapeHtml(i.name || '-') + (i.variant ? ' (' + escapeHtml(i.variant) + ')' : '') +
+        ' <b>x' + (Number(i.quantity) || 0) + '</b></span></div>'
+      ).join('');
+      row.firstElementChild.appendChild(box);
+    });
+  }
+  const _s = window.ahShow;
+  window.ahShow = function (n) {
+    _s.apply(this, arguments);
+    if (n === 'arrived') addItems();
+  };
+})();
+</script>
 
 </body>
 </html>
