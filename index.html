@@ -3977,5 +3977,267 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   };
 })();
 </script>
+    <style>
+#prArea{display:none}
+#prArea .pr{font-family:'Noto Sans Lao',sans-serif;color:#000;line-height:1.35}
+#prArea .c{text-align:center}
+#prArea .b{font-weight:700}
+#prArea .l{display:flex;justify-content:space-between;gap:8px}
+#prArea hr{border:0;border-top:1px dashed #000;margin:6px 0}
+#prArea .pg{break-after:page;page-break-after:always}
+#prArea .pg:last-child{break-after:auto;page-break-after:auto}
+@media print{
+  html,body{background:#fff!important}
+  body>*:not(#prArea){display:none!important}
+  #prArea{display:block!important}
+}
+</style>
+<style id="prPage"></style>
+<div id="prArea"></div>
+<script>
+// ===== ระบบปริ้นท์ (บิล / ใบแปะหน้าพัสดุ) + พิมพ์หลายออเดอร์ =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const E = escapeHtml;
+  const QR_URL = 'https://namthipkpt27-cyber.github.io/orderflow/qr.jpg';
+  const KEY = 'orderflow_print_opts';
+  const W = { '58': 54, '80': 74 };
+  let opts = { size: '80', mode: 'bill', qr: true };
+  try { Object.assign(opts, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  let target = null;
+  let bpRender = null;
+
+  const payOf = o => o.payStatus || ((Number(o.deposit) || 0) > 0 ? 'deposit' : 'unpaid');
+  const pieces = o => (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 0), 0);
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(opts)); } catch (e) {} }
+
+  function billHTML(o) {
+    const sales = calculateOrderSales(o);
+    const dep = Math.max(0, Number(o.deposit) || 0);
+    const paid = payOf(o) === 'paid';
+    const due = paid ? 0 : Math.max(0, sales - dep);
+    const fs = opts.size === '58' ? 11 : opts.size === '80' ? 12 : 14;
+    const d = o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-GB') : '';
+    const items = (o.items || []).map((i, n) => {
+      const q = Number(i.quantity) || 0, p = Number(i.price) || 0;
+      return `<div>${n + 1}. ${E(i.name || '-')}${i.variant ? ' (' + E(i.variant) + ')' : ''}</div>
+        <div class="l"><span>&nbsp;&nbsp;&nbsp;x${q} × ${fmt(p)}</span><span>${fmt(q * p)}</span></div>`;
+    }).join('');
+    return `<div class="pr" style="font-size:${fs}px">
+      <div class="c b" style="font-size:${fs + 4}px">Wxter.shop</div>
+      <div class="c">ໃບສັ່ງຊື້ / ໃບຮັບສິນຄ້າ</div><hr>
+      <div class="l"><span>ເລກບິນ</span><b>#${E(o.id)}</b></div>
+      ${d ? `<div class="l"><span>ວັນທີ</span><span>${d}</span></div>` : ''}
+      <div class="l"><span>ລູກຄ້າ</span><b>${E(o.customerName || '-')}</b></div>
+      ${o.customerPhone ? `<div class="l"><span>ຕິດຕໍ່</span><span>${E(o.customerPhone)}</span></div>` : ''}
+      <hr>${items}<hr>
+      <div class="l"><span>ລວມຄ່າສິນຄ້າ</span><span>₭ ${fmt(sales)}</span></div>
+      ${dep > 0 ? `<div class="l"><span>ຫັກມັດຈຳແລ້ວ</span><span>-₭ ${fmt(dep)}</span></div>` : ''}
+      <div class="l b" style="font-size:${fs + 2}px"><span>${paid ? 'ສະຖານະ' : 'ຍອດທີ່ຕ້ອງໂອນ'}</span><span>${paid ? 'ຈ່າຍແລ້ວ' : '₭ ' + fmt(due)}</span></div>
+      ${opts.qr && !paid ? `<hr><div class="c">ສະແກນ QR ເພື່ອຊຳລະ</div><div class="c"><img src="${QR_URL}" alt="" style="width:${opts.size === 'a4' ? 260 : 190}px;max-width:100%"></div>` : ''}
+      <hr><div class="c">ຂອບໃຈທີ່ໃຊ້ບໍລິການ</div></div>`;
+  }
+
+  function labelHTML(o) {
+    const fs = opts.size === '58' ? 13 : opts.size === '80' ? 15 : 22;
+    return `<div class="pr" style="font-size:${fs}px">
+      <div class="b">ຜູ້ຮັບ:</div>
+      <div class="b" style="font-size:${fs + 5}px">${E(o.customerName || '-')}</div>
+      ${o.customerPhone ? `<div class="b" style="font-size:${fs + 3}px">${E(o.customerPhone)}</div>` : ''}
+      <div style="margin-top:6px;white-space:pre-wrap;word-break:break-word">${o.address && o.address.trim() ? E(o.address) : '(ຍັງບໍ່ມີທີ່ຢູ່)'}</div>
+      <hr><div class="l"><span>ບິນ #${E(o.id)}</span><span>${pieces(o)} ຊິ້ນ</span></div>
+      <div>ຈາກ: Wxter.shop</div></div>`;
+  }
+
+  function applyPage() {
+    const a4 = opts.size === 'a4';
+    $('prPage').textContent =
+      (a4 ? '@page{size:A4;margin:12mm}' : '@page{size:' + opts.size + 'mm auto;margin:2mm}') +
+      '@media print{#prArea{width:' + (a4 ? 'auto' : W[opts.size] + 'mm') + '}}';
+  }
+
+  async function run(list) {
+    if (!list.length) return;
+    const area = $('prArea');
+    area.innerHTML = list.map(o => '<div class="pg">' + (opts.mode === 'label' ? labelHTML(o) : billHTML(o)) + '</div>').join('');
+    applyPage();
+    await Promise.all([...area.querySelectorAll('img')].map(im => im.complete ? 0 :
+      new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
+    setTimeout(() => window.print(), 150);
+  }
+
+  const seg = (k, v, t) => `<button type="button" data-k="${k}" data-v="${v}" style="flex:1;border:0;border-radius:10px;padding:9px 4px;font-size:13px;font-weight:600;font-family:inherit;${String(opts[k]) === v ? 'background:#2563eb;color:#fff' : 'background:#eff6ff;color:#2563eb'}">${t}</button>`;
+  const optHTML = () => `
+      <div style="font-size:12px;color:#64748b;margin-bottom:4px">ແບບທີ່ພິມ</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">${seg('mode', 'label', 'ໃບແປະໜ້າພັດສະດຸ')}${seg('mode', 'bill', 'ໃບບິນ')}</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:4px">ຂະໜາດກະດາດ</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">${seg('size', '58', '58 ມມ')}${seg('size', '80', '80 ມມ')}${seg('size', 'a4', 'A4')}</div>
+      ${opts.mode === 'bill' ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" class="prQr" ${opts.qr ? 'checked' : ''}> ພິມ QR ຊຳລະເງິນ</label>` : ''}`;
+
+  // ---------- ພິມອໍເດີດຽວ ----------
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="prDlg" style="display:none;position:fixed;inset:0;z-index:95;background:rgba(15,23,42,.55);align-items:center;justify-content:center;padding:16px;font-family:'Noto Sans Lao',sans-serif">
+      <div style="background:#fff;border-radius:20px;padding:18px;width:100%;max-width:360px">
+        <div style="font-weight:700;font-size:16px;margin-bottom:12px">ພິມອໍເດີ <span id="prId" style="color:#2563eb"></span></div>
+        <div id="prBody"></div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button type="button" id="prCancel" style="flex:1;border:0;border-radius:12px;padding:11px;font-size:14px;font-weight:600;font-family:inherit;background:#eff6ff;color:#2563eb">ຍົກເລີກ</button>
+          <button type="button" id="prGo" style="flex:1;border:0;border-radius:12px;padding:11px;font-size:14px;font-weight:600;font-family:inherit;background:#2563eb;color:#fff">ພິມ</button>
+        </div>
+      </div>
+    </div>`);
+
+  const paint = () => { $('prBody').innerHTML = optHTML(); };
+
+  $('prDlg').addEventListener('click', e => {
+    if (e.target === $('prDlg') || e.target.id === 'prCancel') { $('prDlg').style.display = 'none'; return; }
+    const b = e.target.closest('[data-k]');
+    if (b) { opts[b.dataset.k] = b.dataset.v; save(); paint(); }
+  });
+  $('prDlg').addEventListener('change', e => {
+    if (e.target.classList.contains('prQr')) { opts.qr = e.target.checked; save(); }
+  });
+  $('prGo').onclick = async () => {
+    if (!target) return;
+    $('prDlg').style.display = 'none';
+    await run([target]);
+  };
+
+  function openDlg(o) {
+    target = o;
+    $('prId').textContent = '#' + o.id;
+    paint();
+    $('prDlg').style.display = 'flex';
+  }
+
+  const wa = document.querySelector('button[onclick="sendCurrentOrderToWhatsApp()"]');
+  if (wa) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 shadow-sm';
+    b.innerHTML = '<i class="fa-solid fa-print text-sm"></i><span>ພິມ</span>';
+    b.onclick = () => {
+      const o = orders.find(x => x.id === currentEditingOrderId);
+      if (!o) return;
+      o.customerName = $('editCustomerName').value;
+      o.customerPhone = $('editCustomerPhone').value;
+      o.address = $('editCustomerAddress').value;
+      openDlg(o);
+    };
+    wa.parentElement.insertBefore(b, wa);
+  }
+
+  // ---------- ພິມຫຼາຍອໍເດີ ----------
+  const wrap = document.querySelector('#appHome .wrap');
+  const grid = document.querySelector('#appHome .ah-grid');
+  if (wrap && grid) {
+    const sel = new Set();
+    let showAll = false, query = '';
+
+    const panel = document.createElement('div');
+    panel.id = 'ah-bprint';
+    panel.style.cssText = 'display:none;padding-bottom:110px';
+    panel.innerHTML = `
+      <div class="ah-head"><button class="ah-back" onclick="ahShow('home')">‹</button><h2>ພິມຫຼາຍອໍເດີ</h2></div>
+      <div id="bp-opt" class="ah-row" style="display:block"></div>
+      <input id="bp-q" type="search" placeholder="ຄົ້ນຫາຊື່ ຫຼື ເລກບິນ" style="width:100%;box-sizing:border-box;border:1px solid #dbe5ff;border-radius:12px;padding:10px;font-size:16px;font-family:inherit;background:#fff;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+        <label class="ah-muted" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="bp-all"> ສະແດງທຸກອໍເດີ</label>
+        <button class="ah-btn" id="bp-sel" style="padding:8px 12px">ເລືອກທັງໝົດ</button>
+      </div>
+      <div id="bp-list"></div>
+      <button class="ah-btn" id="bp-go" style="width:100%;padding:14px;font-size:15px;margin-top:6px"></button>
+      <div id="bp-msg" style="font-size:13px;margin-top:10px;text-align:center;color:#dc2626"></div>`;
+    wrap.appendChild(panel);
+
+    const visible = () => {
+      const s = query.trim().toLowerCase();
+      return orders.filter(o => {
+        if (o.status === 'Cancelled') return false;
+        if (s) return (o.id || '').toLowerCase().includes(s) || (o.customerName || '').toLowerCase().includes(s) || (o.messengerName || '').toLowerCase().includes(s);
+        return showAll || o.status === 'Arrived';
+      });
+    };
+
+    function render() {
+      if (panel.style.display !== 'block') return;
+      const vis = visible();
+      [...sel].forEach(id => { if (!vis.some(o => o.id === id)) sel.delete(id); });
+      $('bp-opt').innerHTML = optHTML();
+      $('bp-list').innerHTML = vis.length ? vis.map(o => {
+        const on = sel.has(o.id);
+        const noAddr = opts.mode === 'label' && !(o.address && o.address.trim());
+        return `<div class="ah-row" data-id="${E(o.id)}" style="cursor:pointer;${on ? 'border:2px solid #2563eb;background:#e8efff' : ''}">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            <div style="width:22px;height:22px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:13px;color:#fff;border:1.5px solid #93c5fd;${on ? 'background:#2563eb;border-color:#2563eb' : ''}">${on ? '✓' : ''}</div>
+            <div style="min-width:0"><div style="font-weight:600">${E(o.customerName || 'ບໍ່ລະບຸຊື່')}</div>
+            <div class="ah-muted">${E(o.id)} · ${pieces(o)} ຊິ້ນ${noAddr ? ' · <span style="color:#dc2626">ຍັງບໍ່ມີທີ່ຢູ່</span>' : ''}</div></div>
+          </div></div>`;
+      }).join('') : '<div class="ah-empty">ບໍ່ມີອໍເດີທີ່ສິນຄ້າມາຮອດ (ລອງຕິກ "ສະແດງທຸກອໍເດີ")</div>';
+      $('bp-go').textContent = 'ພິມ ' + sel.size + ' ອໍເດີ';
+    }
+    bpRender = render;
+
+    panel.addEventListener('click', e => {
+      $('bp-msg').textContent = '';
+      const r = e.target.closest('[data-id]');
+      if (r) { const id = r.dataset.id; if (sel.has(id)) sel.delete(id); else sel.add(id); render(); return; }
+      const b = e.target.closest('[data-k]');
+      if (b) { opts[b.dataset.k] = b.dataset.v; save(); render(); }
+    });
+    panel.addEventListener('change', e => {
+      if (e.target.classList.contains('prQr')) { opts.qr = e.target.checked; save(); }
+    });
+    $('bp-q').oninput = e => { query = e.target.value; render(); };
+    $('bp-all').onchange = e => { showAll = e.target.checked; render(); };
+    $('bp-sel').onclick = () => {
+      const vis = visible();
+      if (vis.length && vis.every(o => sel.has(o.id))) sel.clear();
+      else vis.forEach(o => sel.add(o.id));
+      render();
+    };
+    $('bp-go').onclick = () => {
+      const list = orders.filter(o => sel.has(o.id));
+      if (!list.length) { $('bp-msg').textContent = 'ແຕະເລືອກອໍເດີກ່ອນ'; return; }
+      run(list);
+    };
+
+    const t = document.createElement('button');
+    t.className = 'ah-tile';
+    t.onclick = () => ahShow('bprint');
+    t.innerHTML = '<div class="ah-ic" style="background:#e0e7ff;color:#4338ca"><i class="fa-solid fa-print"></i></div>ພິມຫຼາຍອໍເດີ';
+    grid.lastElementChild.before(t);
+
+    const _s = window.ahShow;
+    window.ahShow = function (n) {
+      _s.apply(this, arguments);
+      panel.style.display = n === 'bprint' ? 'block' : 'none';
+      if (n === 'bprint') { $('bp-msg').textContent = ''; render(); }
+    };
+  }
+
+  // ---------- ປຸ່ມພິມໃນລາຍການອໍເດີ ----------
+  const _r = renderOrders;
+  renderOrders = function () {
+    _r.apply(this, arguments);
+    document.querySelectorAll('#orderTableBody tr').forEach(row => {
+      const idEl = row.querySelector('.font-mono');
+      const box = row.querySelector('.flex.items-center.justify-center');
+      if (!idEl || !box || box.querySelector('.pr-btn')) return;
+      const o = orders.find(x => x.id === idEl.textContent.trim());
+      if (!o) return;
+      const b = document.createElement('button');
+      b.className = 'pr-btn p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition-all';
+      b.title = 'ພິມ';
+      b.innerHTML = '<i class="fa-solid fa-print text-xs"></i>';
+      b.onclick = ev => { ev.stopPropagation(); openDlg(o); };
+      box.appendChild(b);
+    });
+    if (bpRender) bpRender();
+  };
+  renderOrders();
+})();
+</script>
+
 </body>
 </html>
