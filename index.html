@@ -3640,6 +3640,83 @@ tr.bulk-sel .bulk-chk{background:#2563eb;border-color:#2563eb}
   openEditModal = function () { _o.apply(this, arguments); kick(); };
 })();
 </script>
+<script>
+// ===== ແພັດຊ໌: ຮອງຮັບ @username + ລຶບຮູບອໍເດີເກົ່າອັດຕະໂນມັດ =====
+(function () {
+  // ---- ຕັ້ງຄ່າ: ຈຳນວນເດືອນກ່ອນລຶບຮູບ (ປ່ຽນເປັນ 4, 5 ຫຼື 6 ໄດ້) ----
+  const MONTHS = 3;
+
+  // ---- 1) ຊ່ອງເບີໂທ ຮັບ @username ໄດ້ ----
+  const _fmt = formatWhatsAppPhone;
+  formatWhatsAppPhone = function (p) {
+    // ຖ້າມີຕົວອັກສອນ ຫຼື @ ແມ່ນ username ບໍ່ແມ່ນເບີ -> ບໍ່ແປງເປັນເລກ
+    if (/[a-zA-Z@]/.test(p || '')) return '';
+    return _fmt(p);
+  };
+  const ph = document.getElementById('editCustomerPhone');
+  if (ph) ph.placeholder = '020-XXXX-XXXX ຫຼື @username';
+
+  // ---- 2) ລຶບຮູບຂອງອໍເດີເກົ່າ (ບໍ່ແຕະສະຕັອກ / ສິນຄ້າປະຈຳ) ----
+  const BUCKET = 'order-images';
+  const KEY = 'orderflow_photo_cleanup_day';
+  let running = false;
+
+  async function cleanup() {
+    if (running || !db || !currentUser || !window.__ordersLoaded) return;
+    const today = new Date().toISOString().slice(0, 10);
+    try { if (localStorage.getItem(KEY) === today) return; } catch (e) {}
+    running = true;
+    try {
+      const limit = new Date();
+      limit.setMonth(limit.getMonth() - MONTHS);
+      let removed = 0;
+
+      for (const o of orders.slice()) {
+        // ສະເພາະອໍເດີທີ່ຈົບແລ້ວ ແລະ ເກົ່າກວ່າທີ່ກຳນົດ
+        if (!['Delivered', 'Completed', 'Cancelled'].includes(o.status)) continue;
+        if (!o.createdAt || new Date(o.createdAt) > limit) continue;
+
+        // ລຶບສະເພາະຮູບທີ່ອັບໂຫຼດໃນອໍເດີນີ້ (path: userId/orderId/...)
+        // ຮູບສະຕັອກ (userId/stock/...) ແລະ ສິນຄ້າປະຈຳ (userId/catalog/...) ຈະບໍ່ຖືກແຕະ
+        const prefix = currentUser.id + '/' + o.id + '/';
+        const found = [];
+        (o.items || []).forEach(it => {
+          if (!it.image) return;
+          const k = it.image.indexOf('/' + BUCKET + '/');
+          if (k < 0) return;
+          const path = decodeURIComponent(it.image.slice(k + BUCKET.length + 2).split('?')[0]);
+          if (path.startsWith(prefix)) found.push({ it: it, path: path });
+        });
+        if (!found.length) continue;
+
+        const { data, error } = await db.storage.from(BUCKET).remove(found.map(x => x.path));
+        if (error) { showToast('ລຶບຮູບເກົ່າບໍ່ສຳເລັດ: ' + error.message); return; }
+        const gone = new Set((data || []).map(d => d.name));
+        if (!gone.size) {
+          showToast('ລຶບຮູບໃນ Supabase ບໍ່ໄດ້ (ຍັງບໍ່ໄດ້ເປີດສິດ Delete ຂອງ Storage)');
+          return;
+        }
+        let changed = false;
+        found.forEach(x => { if (gone.has(x.path)) { delete x.it.image; changed = true; removed++; } });
+        if (changed) await saveOrder(o);
+      }
+
+      try { localStorage.setItem(KEY, today); } catch (e) {}
+      if (removed) { renderOrders(); showToast('ລຶບຮູບອໍເດີເກົ່າແລ້ວ ' + removed + ' ຮູບ'); }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      running = false;
+    }
+  }
+
+  const _lo = loadOrders;
+  loadOrders = async function () {
+    await _lo.apply(this, arguments);
+    setTimeout(cleanup, 3000);
+  };
+})();
+</script>
 
 </body>
 </html>
