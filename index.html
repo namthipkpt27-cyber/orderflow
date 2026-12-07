@@ -3746,6 +3746,236 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   };
 })();
 </script>
+<script>
+// ===== ติ๊กสินค้าที่มาถึง + สถานะจ่ายเงิน + หน้าค้างชำระ =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const FORM_URL = 'https://namthipkpt27-cyber.github.io/orderflow/form.html';
+  const QR_URL = 'https://namthipkpt27-cyber.github.io/orderflow/qr.jpg';
+  const wrap = document.querySelector('#appHome .wrap');
+  const grid = document.querySelector('#appHome .ah-grid');
+  const list = $('ah-arrived-list');
+  if (!wrap || !grid || !list) return;
+  const cur = () => orders.find(o => o.id === currentEditingOrderId);
+  const IN = 'width:100%;box-sizing:border-box;border:1px solid #dbe5ff;border-radius:12px;padding:10px;font-size:16px;font-family:inherit;background:#fff;margin-bottom:10px';
+  const BTN = 'padding:8px 12px;font-size:13px';
+  const SW = 'width:22px;height:22px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:13px;color:#fff;border:1.5px solid #93c5fd;';
+  let q = '', showAll = false, dq = '';
 
+  // ---------- ตัวช่วย ----------
+  const isOpen = o => !['Cancelled', 'Delivered', 'Completed'].includes(o.status);
+  const itemArrived = (o, i) => i.arrived === undefined ? o.status === 'Arrived' : !!i.arrived;
+  const arrivedOf = o => (o.items || []).filter(i => itemArrived(o, i));
+  const payOf = o => o.payStatus || ((Number(o.deposit) || 0) > 0 ? 'deposit' : 'unpaid');
+  const owed = o => payOf(o) === 'paid' ? 0 : Math.max(0, calculateOrderSales(o) - Math.max(0, Number(o.deposit) || 0));
+  const PAY = { unpaid: ['ຍັງບໍ່ຈ່າຍ', '#dc2626', '#fee2e2'], deposit: ['ຈ່າຍມັດຈຳ', '#b45309', '#fef3c7'], paid: ['ຈ່າຍແລ້ວ', '#15803d', '#dcfce7'] };
+  const line = i => '• ' + (i.name || '-') + (i.variant ? ' (' + i.variant + ')' : '') + ' x' + (Number(i.quantity) || 0);
+
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); showToast('ກັອບຂໍ້ຄວາມແລ້ວ ໄປວາງໃນແຊັດລູກຄ້າໄດ້ເລີຍ'); }
+    catch (e) { window.prompt('ກັອບຂໍ້ຄວາມນີ້:', t); }
+  }
+
+  // ---------- ຂໍ້ຄວາມແຈ້ງລູກຄ້າ ----------
+  function buildMsg(o) {
+    const items = o.items || [];
+    const got = arrivedOf(o);
+    const wait = items.filter(i => !itemArrived(o, i));
+    const all = wait.length === 0;
+    const sales = got.reduce((s, i) => s + (Number(i.quantity) || 0) * (Number(i.price) || 0), 0);
+    const deposit = Math.max(0, Number(o.deposit) || 0);
+    const due = payOf(o) === 'paid' ? 0 : Math.max(0, all ? sales - deposit : sales);
+    let m = `ສະບາຍດີ ${o.customerName || ''} 🙏\n\n`;
+    if (all) m += `✅ ອໍເດີ #${o.id} ຂອງທ່ານມາຮອດລາວແລ້ວ\n${got.map(line).join('\n')}\n\n`;
+    else m += `✅ ສິນຄ້າອໍເດີ #${o.id} ມາຮອດແລ້ວ:\n${got.map(line).join('\n')}\n\n⏳ ຍັງລໍຖ້າ:\n${wait.map(line).join('\n')}\n\n`;
+    if (due > 0) {
+      if (all && deposit > 0) m += `💰 ສະຫຼຸບຍອດ:\nຄ່າສິນຄ້າ: ₭ ${fmt(sales)}\nຫັກຄ່າມັດຈຳແລ້ວ: -₭ ${fmt(deposit)}\n━━━━━━━━\nຍອດທີ່ຕ້ອງໂອນ: ₭ ${fmt(due)}\n\n`;
+      else m += `💰 ຍອດທີ່ຕ້ອງໂອນ${all ? '' : ' (ສະເພາະສິນຄ້າທີ່ມາແລ້ວ)'}: ₭ ${fmt(due)}\n\n`;
+    } else {
+      m += `✅ ຊຳລະຄົບແລ້ວ ບໍ່ຕ້ອງໂອນເພີ່ມ\n\n`;
+    }
+    m += `ກະລຸນາເຮັດຕາມຂັ້ນຕອນ:\n\n1️⃣ ກອກທີ່ຢູ່ຈັດສົ່ງ:\n${FORM_URL}?o=${encodeURIComponent(o.id)}\n\n`;
+    if (due > 0) m += `2️⃣ ຊຳລະເງິນ (ສະແກນ QR):\n${QR_URL}\n\nຈາກນັ້ນສົ່ງສະລິບໂອນເງິນມາໃນແຊັດນີ້ໄດ້ເລີຍ. ເມື່ອໄດ້ຮັບແລ້ວ ພວກເຮົາຈະຈັດສົ່ງໃຫ້ທັນທີ.\n\n`;
+    else m += `ເມື່ອໄດ້ຮັບທີ່ຢູ່ແລ້ວ ພວກເຮົາຈະຈັດສົ່ງໃຫ້ທັນທີ.\n\n`;
+    return m + `ຂອບໃຈຫຼາຍໆ 🙏`;
+  }
+
+  // ---------- ໜ້າ ແຈ້ງສິນຄ້າມາຮອດ (ຕິກສິນຄ້າ) ----------
+  const ctl = document.createElement('div');
+  ctl.innerHTML = `<input id="ar-q" type="search" placeholder="ຄົ້ນຫາຊື່ ຫຼື ເລກບິນ" style="${IN}">
+    <label class="ah-muted" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="ar-all"> ສະແດງທຸກອໍເດີທີ່ຍັງບໍ່ຈັດສົ່ງ (ເພື່ອຕິກສິນຄ້າທີ່ມາ)</label>`;
+  list.before(ctl);
+  $('ar-q').oninput = e => { q = e.target.value; renderArr(); };
+  $('ar-all').onchange = e => { showAll = e.target.checked; renderArr(); };
+
+  function card(o) {
+    const id = escapeHtml(o.id);
+    const items = o.items || [];
+    const its = items.map((it, i) => {
+      const on = itemArrived(o, it);
+      return `<div data-tick="${id}|${i}" style="display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer">
+        <div style="${SW}${on ? 'background:#16a34a;border-color:#16a34a' : ''}">${on ? '✓' : ''}</div>
+        ${it.image ? `<img src="${escapeHtml(it.image)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;flex:none">` : ''}
+        <span style="font-size:13px;${on ? '' : 'color:#7d7599'}">${escapeHtml(it.name || '-')}${it.variant ? ' (' + escapeHtml(it.variant) + ')' : ''} <b>x${Number(it.quantity) || 0}</b>${on ? '' : ' · ຍັງບໍ່ມາ'}</span>
+      </div>`;
+    }).join('');
+    return `<div class="ah-row" style="display:block">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+        <div style="min-width:0"><div style="font-weight:600">${escapeHtml(o.customerName || 'ບໍ່ລະບຸຊື່')}</div><div class="ah-muted">${id}</div></div>
+        <span style="font-size:12px;color:#2563eb;background:#e8efff;border-radius:8px;padding:3px 8px;white-space:nowrap">ມາແລ້ວ ${arrivedOf(o).length}/${items.length}</span>
+      </div>
+      ${its}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        ${o.customerPhone ? `<button class="ah-btn wa" data-wa="${id}" style="${BTN}">ແຈ້ງ WhatsApp</button>` : ''}
+        <button class="ah-btn" data-cp="${id}" style="${BTN}">ກັອບຂໍ້ຄວາມ (Messenger)</button>
+      </div></div>`;
+  }
+
+  function renderArr() {
+    const s = q.trim().toLowerCase();
+    const rows = orders.filter(o => {
+      if (!isOpen(o)) return false;
+      if (s) return (o.id || '').toLowerCase().includes(s) || (o.customerName || '').toLowerCase().includes(s) || (o.messengerName || '').toLowerCase().includes(s);
+      return showAll || arrivedOf(o).length > 0;
+    });
+    list.innerHTML = rows.length ? rows.map(card).join('') : '<div class="ah-empty">ບໍ່ມີອໍເດີ — ລອງຕິກ "ສະແດງທຸກອໍເດີ"</div>';
+  }
+
+  list.addEventListener('click', async e => {
+    const t = e.target.closest('[data-tick]');
+    if (t) {
+      const k = t.dataset.tick, p = k.lastIndexOf('|');
+      const o = orders.find(x => x.id === k.slice(0, p));
+      const it = o && o.items[Number(k.slice(p + 1))];
+      if (!it) return;
+      o.items.forEach(x => { if (x.arrived === undefined) x.arrived = itemArrived(o, x); });
+      it.arrived = !it.arrived;
+      if (o.items.every(x => x.arrived) && (o.status === 'Sourcing' || o.status === 'Shipping')) o.status = 'Arrived';
+      renderArr();
+      await saveOrder(o);
+      renderOrders();
+      return;
+    }
+    const w = e.target.closest('[data-wa]'), c = e.target.closest('[data-cp]');
+    if (!w && !c) return;
+    const o = orders.find(x => x.id === (w ? w.dataset.wa : c.dataset.cp));
+    if (!o) return;
+    if (!arrivedOf(o).length) { showToast('ຕິກສິນຄ້າທີ່ມາຮອດກ່ອນ'); return; }
+    const msg = buildMsg(o);
+    if (w) window.open('https://wa.me/' + formatWhatsAppPhone(o.customerPhone) + '?text=' + encodeURIComponent(msg), '_blank');
+    else copyText(msg);
+  });
+
+  // ---------- ສະຖານະການຈ່າຍເງິນ ໃນຟອມແກ້ໄຂ ----------
+  function ensurePayUI() {
+    if ($('editPayStatus')) return;
+    const d = document.createElement('div');
+    d.className = 'mt-3';
+    d.innerHTML = `<label class="block font-semibold text-slate-700 mb-1">ສະຖານະການຈ່າຍເງິນ</label>
+      <select id="editPayStatus" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+        <option value="unpaid">🔴 ຍັງບໍ່ຈ່າຍ</option>
+        <option value="deposit">🟡 ຈ່າຍມັດຈຳແລ້ວ</option>
+        <option value="paid">🟢 ຈ່າຍຄົບແລ້ວ</option>
+      </select>`;
+    $('editShippingFee').parentElement.appendChild(d);
+    $('editPayStatus').onchange = e => { const o = cur(); if (!o) return; o.payStatus = e.target.value; handleAutoSave(); };
+  }
+  const _open = openEditModal;
+  openEditModal = function () {
+    _open.apply(this, arguments);
+    ensurePayUI();
+    const o = cur();
+    if (o) $('editPayStatus').value = payOf(o);
+  };
+
+  // ---------- ໜ້າ ຄ້າງຊຳລະ ----------
+  const due = document.createElement('div');
+  due.id = 'ah-due';
+  due.style.cssText = 'display:none;padding-bottom:110px';
+  due.innerHTML = `<div class="ah-head"><button class="ah-back" onclick="ahShow('home')">‹</button><h2>ຄ້າງຊຳລະ</h2></div>
+    <div id="du-sum" class="ah-row" style="display:block"></div>
+    <input id="du-q" type="search" placeholder="ຄົ້ນຫາຊື່ ຫຼື ເລກບິນ" style="${IN}">
+    <div id="du-list"></div>`;
+  wrap.appendChild(due);
+  $('du-q').oninput = e => { dq = e.target.value; renderDue(); };
+
+  function renderDue() {
+    const unpaid = orders.filter(o => o.status !== 'Cancelled' && owed(o) > 0);
+    const total = unpaid.reduce((a, o) => a + owed(o), 0);
+    const s = dq.trim().toLowerCase();
+    const rows = s ? unpaid.filter(o => (o.id || '').toLowerCase().includes(s) || (o.customerName || '').toLowerCase().includes(s) || (o.messengerName || '').toLowerCase().includes(s)) : unpaid;
+    $('du-sum').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="ah-muted" style="font-size:14px">ຍອດຄ້າງຊຳລະລວມ</span><b style="color:#dc2626;font-size:18px">₭ ${fmt(total)}</b></div><div class="ah-muted" style="margin-top:4px">${unpaid.length} ອໍເດີ</div>`;
+    $('du-list').innerHTML = rows.length ? rows.map(o => {
+      const id = escapeHtml(o.id), p = PAY[payOf(o)];
+      return `<div class="ah-row" style="display:block">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div style="min-width:0"><div style="font-weight:600">${escapeHtml(o.customerName || 'ບໍ່ລະບຸຊື່')}</div><div class="ah-muted">${id}</div></div>
+          <b style="color:#dc2626;white-space:nowrap">₭ ${fmt(owed(o))}</b>
+        </div>
+        <div style="margin:6px 0 8px"><span style="font-size:11px;font-weight:500;padding:1px 8px;border-radius:8px;color:${p[1]};background:${p[2]}">${p[0]}</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="ah-btn wa" data-paid="${id}" style="${BTN}">ຈ່າຍແລ້ວ</button>
+          <button class="ah-btn" data-dun="${id}" style="${BTN}">ທວງເງິນ</button>
+          <button class="ah-btn" data-edit="${id}" style="${BTN};background:#eff6ff;color:#2563eb">ແກ້ໄຂ</button>
+        </div></div>`;
+    }).join('') : '<div class="ah-empty">ບໍ່ມີຍອດຄ້າງຊຳລະ</div>';
+  }
+
+  $('du-list').addEventListener('click', async e => {
+    const pd = e.target.closest('[data-paid]'), dn = e.target.closest('[data-dun]'), ed = e.target.closest('[data-edit]');
+    if (ed) { ahShow('orders'); openEditModal(ed.dataset.edit); return; }
+    const o = orders.find(x => x.id === (pd ? pd.dataset.paid : dn ? dn.dataset.dun : ''));
+    if (!o) return;
+    if (pd) {
+      if (!confirm('ໝາຍວ່າ "ຈ່າຍຄົບແລ້ວ" ສຳລັບ ' + o.id + ' ?')) return;
+      o.payStatus = 'paid';
+      renderDue();
+      await saveOrder(o);
+      renderOrders();
+      return;
+    }
+    const m = `ສະບາຍດີ ${o.customerName || ''} 🙏\n\nອໍເດີ #${o.id} ຍັງມີຍອດຄ້າງຊຳລະ ₭ ${fmt(owed(o))}\n\n💳 ຊຳລະເງິນ (ສະແກນ QR):\n${QR_URL}\n\nໂອນແລ້ວສົ່ງສະລິບມາໃນແຊັດນີ້ໄດ້ເລີຍ ຂອບໃຈຫຼາຍໆ 🙏`;
+    if (o.customerPhone) window.open('https://wa.me/' + formatWhatsAppPhone(o.customerPhone) + '?text=' + encodeURIComponent(m), '_blank');
+    else copyText(m);
+  });
+
+  // ປຸ່ມໃນໜ້າຫຼັກ
+  const tile = document.createElement('button');
+  tile.className = 'ah-tile';
+  tile.onclick = () => ahShow('due');
+  tile.innerHTML = '<div class="ah-ic" style="background:#fee2e2;color:#dc2626"><i class="fa-solid fa-hand-holding-dollar"></i></div>ຄ້າງຊຳລະ';
+  grid.lastElementChild.before(tile);
+
+  // ເຊື່ອມກັບລະບົບເດີມ
+  const _s = window.ahShow;
+  window.ahShow = function (n) {
+    _s.apply(this, arguments);
+    due.style.display = n === 'due' ? 'block' : 'none';
+    if (n === 'due') { dq = ''; $('du-q').value = ''; renderDue(); }
+    if (n === 'arrived') renderArr();
+  };
+
+  // ປ້າຍສະຖານະຈ່າຍເງິນໃນລາຍການອໍເດີຫຼັກ
+  const _r = renderOrders;
+  renderOrders = function () {
+    _r.apply(this, arguments);
+    document.querySelectorAll('#orderTableBody tr').forEach(row => {
+      const idEl = row.querySelector('.font-mono');
+      const cell = row.cells[1];
+      if (!idEl || !cell || cell.querySelector('.pay-badge')) return;
+      const o = orders.find(x => x.id === idEl.textContent.trim());
+      if (!o) return;
+      const p = PAY[payOf(o)];
+      const b = document.createElement('div');
+      b.className = 'pay-badge';
+      b.style.cssText = 'display:inline-block;margin-top:3px;font-size:11px;font-weight:500;padding:1px 8px;border-radius:8px;color:' + p[1] + ';background:' + p[2];
+      b.textContent = p[0];
+      cell.appendChild(b);
+    });
+    if (due.style.display === 'block') renderDue();
+    if ($('ah-arrived').style.display === 'block') renderArr();
+  };
+})();
+</script>
 </body>
 </html>
