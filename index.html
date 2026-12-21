@@ -4592,6 +4592,167 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   }, true);
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+// ===== ສະແກນອໍເດີ: ສະແກນ QR ບົນປ້າຍ ແລ້ວເດັ້ງຂໍ້ມູນອໍເດີ =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const E = escapeHtml;
+  const grid = document.querySelector('#appHome .ah-grid');
+  if (!grid) return;
+
+  const PAY = { unpaid: ['ຍັງບໍ່ຈ່າຍ', '#dc2626', '#fee2e2'], deposit: ['ຈ່າຍມັດຈຳແລ້ວ', '#b45309', '#fef3c7'], paid: ['ຈ່າຍຄົບແລ້ວ', '#15803d', '#dcfce7'] };
+  const ST = { Sourcing: 'ກຳລັງສັ່ງຊື້ຈາກຈີນ', Shipping: 'ຢູ່ລະຫວ່າງຂົນສົ່ງ', Arrived: 'ສິນຄ້າມາຮອດລາວແລ້ວ', Delivered: 'ຈັດສົ່ງໃຫ້ລູກຄ້າແລ້ວ', Completed: 'ສຳເລັດແລ້ວ', Cancelled: 'ຍົກເລີກ', Pending: 'ກຳລັງສັ່ງຊື້ຈາກຈີນ', Processing: 'ກຳລັງສັ່ງຊື້ຈາກຈີນ' };
+
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="sc" style="display:none;position:fixed;inset:0;z-index:98;background:#f4f7ff;overflow:auto;font-family:'Noto Sans Lao',sans-serif;color:#1b2142;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(24px + env(safe-area-inset-bottom,0px))">
+      <div style="max-width:440px;margin:0 auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <b style="font-size:18px">ສະແກນອໍເດີ</b>
+          <button id="scX" type="button" style="border:0;border-radius:12px;padding:9px 14px;font:600 14px 'Noto Sans Lao',sans-serif;background:#e8efff;color:#2563eb">ປິດ</button>
+        </div>
+        <div id="scCam">
+          <video id="scV" playsinline muted style="width:100%;border-radius:16px;background:#000;max-height:55vh;object-fit:cover"></video>
+          <canvas id="scC" style="display:none"></canvas>
+          <div id="scMsg" style="text-align:center;font-size:14px;color:#2563eb;margin:10px 0;min-height:20px"></div>
+          <div style="font-size:12px;color:#6b7194;margin-bottom:4px">ຫຼື ພິມເລກອໍເດີເອງ</div>
+          <div style="display:flex;gap:8px">
+            <input id="scIn" type="text" placeholder="ORD-XXXX" autocapitalize="characters" style="flex:1;min-width:0;border:1px solid #dbe5ff;border-radius:12px;padding:11px;font-size:16px;font-family:inherit;background:#fff">
+            <button id="scGo" type="button" style="border:0;border-radius:12px;padding:0 16px;font:600 14px 'Noto Sans Lao',sans-serif;background:#2563eb;color:#fff">ຄົ້ນຫາ</button>
+          </div>
+        </div>
+        <div id="scRes" style="display:none"></div>
+      </div>
+    </div>`);
+
+  let stream = null, raf = 0, scanning = false, lastBad = 0;
+
+  function stop() {
+    scanning = false;
+    cancelAnimationFrame(raf);
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    $('scV').srcObject = null;
+  }
+
+  // ຮັບໄດ້ທັງ ເລກອໍເດີ ແລະ ລິ້ງທີ່ມີ ?o=ເລກອໍເດີ
+  function parse(text) {
+    text = String(text || '').trim();
+    try { const o = new URL(text).searchParams.get('o'); if (o) return o; } catch (e) {}
+    const m = text.match(/ORD-[A-Z0-9]+/i);
+    return (m ? m[0] : text).toUpperCase();
+  }
+  const find = id => orders.find(o => (o.id || '').toUpperCase() === id);
+
+  function result(o) {
+    const items = o.items || [];
+    const sales = calculateOrderSales(o);
+    const dep = Math.max(0, Number(o.deposit) || 0);
+    const pk = o.payStatus || (dep > 0 ? 'deposit' : 'unpaid');
+    const pay = PAY[pk];
+    const due = pk === 'paid' ? 0 : Math.max(0, sales - dep);
+    const pcs = items.reduce((s, i) => s + (Number(i.quantity) || 0), 0);
+    const phone = o.customerPhone || o.formPhone || '';
+    const card = 'background:#fff;border:1px solid #dbe5ff;border-radius:16px;padding:14px;margin-bottom:12px';
+    const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:10px;margin:4px 0;font-size:15px"><span style="color:#6b7194">${a}</span><b style="text-align:right">${b}</b></div>`;
+    $('scRes').innerHTML = `
+      <div style="${card}">
+        <div style="color:#6b7194;font-size:13px">ອໍເດີ</div>
+        <div style="font-size:20px;font-weight:700">#${E(o.id)}</div>
+        <div style="margin:6px 0 10px">
+          <span style="font-size:12px;font-weight:600;border-radius:8px;padding:2px 9px;background:#e8efff;color:#2563eb">${E(ST[o.status] || o.status || '-')}</span>
+          <span style="font-size:12px;font-weight:600;border-radius:8px;padding:2px 9px;background:${pay[2]};color:${pay[1]}">${pay[0]}</span>
+          ${o.cod ? '<span style="font-size:12px;font-weight:600;border-radius:8px;padding:2px 9px;background:#ffedd5;color:#c2410c">COD</span>' : ''}
+        </div>
+        ${row('ລູກຄ້າ', E(o.customerName || '-'))}
+        ${phone ? row('ເບີ/ຕິດຕໍ່', E(phone)) : ''}
+        ${o.courier ? row('ຂົນສົ່ງ', E(o.courier)) : ''}
+        ${o.address ? `<div style="margin-top:6px;font-size:14px;white-space:pre-wrap;word-break:break-word">${E(o.address)}</div>` : ''}
+      </div>
+      <div style="${card}">
+        <b>ລູກຄ້າສັ່ງຫຍັງ (${pcs} ຊິ້ນ)</b>
+        ${items.map(i => `<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #eef2ff">
+          ${i.image ? `<img src="${E(i.image)}" alt="" style="width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none">` : '<div style="width:56px;height:56px;border-radius:10px;background:#e8efff;flex:none"></div>'}
+          <div style="flex:1;min-width:0"><div style="font-weight:600">${E(i.name || '-')}</div>
+            ${i.variant ? `<div style="color:#6b7194;font-size:13px">${E(i.variant)}</div>` : ''}
+            <div style="color:#6b7194;font-size:13px">x${Number(i.quantity) || 0} × ₭ ${fmt(Number(i.price) || 0)}</div></div>
+          <b style="white-space:nowrap">₭ ${fmt((Number(i.quantity) || 0) * (Number(i.price) || 0))}</b></div>`).join('') || '<div style="color:#6b7194;margin-top:6px">ບໍ່ມີລາຍການ</div>'}
+      </div>
+      <div style="${card}">
+        ${row('ລວມຄ່າສິນຄ້າ', '₭ ' + fmt(sales))}
+        ${dep > 0 ? row('ຫັກຄ່າມັດຈຳແລ້ວ', '-₭ ' + fmt(dep)) : ''}
+        <div style="display:flex;justify-content:space-between;font-size:17px;margin-top:6px"><b>${pk === 'paid' ? 'ສະຖານະ' : 'ຍອດທີ່ຕ້ອງຈ່າຍ'}</b><b style="color:${pk === 'paid' ? '#15803d' : '#dc2626'}">${pk === 'paid' ? 'ຈ່າຍຄົບແລ້ວ' : '₭ ' + fmt(due)}</b></div>
+      </div>
+      ${o.notes ? `<div style="${card}"><div style="color:#6b7194;font-size:13px">ໝາຍເຫດ</div><div style="white-space:pre-wrap">${E(o.notes)}</div></div>` : ''}
+      <div style="display:flex;gap:8px">
+        <button id="scEdit" type="button" style="flex:1;border:0;border-radius:12px;padding:12px;font:600 14px 'Noto Sans Lao',sans-serif;background:#eff6ff;color:#2563eb">ແກ້ໄຂອໍເດີ</button>
+        <button id="scAgain" type="button" style="flex:1;border:0;border-radius:12px;padding:12px;font:600 14px 'Noto Sans Lao',sans-serif;background:#2563eb;color:#fff">ສະແກນໃບຕໍ່ໄປ</button>
+      </div>`;
+    $('scCam').style.display = 'none';
+    $('scRes').style.display = 'block';
+    $('scRes').scrollIntoView();
+    $('scAgain').onclick = start;
+    $('scEdit').onclick = () => { close(); ahShow('orders'); openEditModal(o.id); };
+  }
+
+  function handle(text) {
+    const id = parse(text);
+    const o = find(id);
+    if (o) { stop(); result(o); return; }
+    if (Date.now() - lastBad > 1500) {
+      lastBad = Date.now();
+      $('scMsg').style.color = '#dc2626';
+      $('scMsg').textContent = 'ບໍ່ພົບອໍເດີ ' + id;
+    }
+  }
+
+  function tick() {
+    if (!scanning) return;
+    const v = $('scV');
+    if (v.readyState >= 2 && v.videoWidth) {
+      const c = $('scC'), k = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
+      c.width = Math.round(v.videoWidth * k);
+      c.height = Math.round(v.videoHeight * k);
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(v, 0, 0, c.width, c.height);
+      const d = x.getImageData(0, 0, c.width, c.height);
+      const q = window.jsQR && jsQR(d.data, d.width, d.height, { inversionAttempts: 'dontInvert' });
+      if (q && q.data) { handle(q.data); if (!scanning) return; }
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  async function start() {
+    stop();
+    $('scRes').style.display = 'none';
+    $('scCam').style.display = 'block';
+    $('scMsg').style.color = '#2563eb';
+    $('scMsg').textContent = 'ເລັງກ້ອງໃສ່ QR ບົນປ້າຍ';
+    if (!navigator.mediaDevices || !window.jsQR) { $('scMsg').textContent = 'ເປີດກ້ອງບໍ່ໄດ້ — ພິມເລກອໍເດີດ້ານລຸ່ມແທນ'; return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    } catch (e) { $('scMsg').textContent = 'ບໍ່ໄດ້ອະນຸຍາດໃຫ້ໃຊ້ກ້ອງ — ພິມເລກອໍເດີດ້ານລຸ່ມແທນ'; return; }
+    const v = $('scV');
+    v.srcObject = stream;
+    try { await v.play(); } catch (e) {}
+    scanning = true;
+    tick();
+  }
+
+  function open() { $('sc').style.display = 'block'; $('scIn').value = ''; start(); }
+  function close() { stop(); $('sc').style.display = 'none'; }
+
+  $('scX').onclick = close;
+  $('scGo').onclick = () => { const t = $('scIn').value.trim(); if (t) handle(t); };
+  $('scIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('scGo').click(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+
+  const t = document.createElement('button');
+  t.className = 'ah-tile';
+  t.onclick = open;
+  t.innerHTML = '<div class="ah-ic" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-qrcode"></i></div>ສະແກນອໍເດີ';
+  grid.insertBefore(t, grid.firstChild);
+})();
+</script>
 
 </body>
 </html>
