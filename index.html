@@ -4944,6 +4944,229 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   }
 })();
 </script>
+ <style id="of-trust-patch-css">
+  /* ซ่อนการ์ดรองในกริดหน้าหลัก แต่ยังเก็บปุ่มไว้ใน DOM ให้สคริปต์เดิมทำงานต่อได้ */
+  #appHome .ah-grid .ah-tile[data-of-home="0"] {
+    display: none !important;
+  }
+
+  /* ปรับข้อความแถบเมนูด้านล่างให้รองรับปุ่มที่ 4 ที่ยาวขึ้น */
+  #hm-nav button {
+    min-width: 0;
+    padding: 4px 2px;
+  }
+  #hm-nav button span {
+    font-size: 10.5px;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* หน้า "ລາຍການ" รวมทั้ง 13 ฟังก์ชัน */
+  #ah-all-list .of-cat-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+    margin: 14px 2px 8px;
+  }
+  #ah-all-list .of-cat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #ah-all-list .of-item-btn {
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--of-ln, #dbe5ff);
+    border-radius: 16px;
+    padding: 14px 10px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1b2142;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  #ah-all-list .of-item-btn:active {
+    transform: scale(0.97);
+  }
+  #ah-all-list .of-item-ic {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    background: var(--of-soft, #e8efff);
+    color: var(--of-a, #2563eb);
+  }
+  #ah-all-list .of-item-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #e11d48;
+    color: #fff;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 7px;
+  }
+</style>
+
+<script id="of-trust-patch-js">
+(function () {
+  const $ = id => document.getElementById(id);
+  const app = $('appHome');
+  const wrap = app && app.querySelector('.wrap');
+  const grid = $('ah-home') && $('ah-home').querySelector('.ah-grid');
+  const nav = $('hm-nav');
+  if (!app || !wrap || !grid || !nav) return;
+
+  // 1) ปรับแถบเมนูด้านล่าง: ໜ້າຫຼັກ | ລາຍການ | ລາຍງານ | ພິມຫຼາຍອໍເດີ
+  nav.innerHTML = `
+    <button type="button" data-t="home" class="on"><i class="fa-solid fa-house"></i><span>ໜ້າຫຼັກ</span></button>
+    <button type="button" data-t="all" data-of-nav="all"><i class="fa-solid fa-list"></i><span>ລາຍການ</span></button>
+    <button type="button" data-t="report"><i class="fa-solid fa-chart-column"></i><span>ລາຍງານ</span></button>
+    <button type="button" data-t="bprint" data-of-nav="bprint" title="ພິມຫຼາຍອໍເດີ"><i class="fa-solid fa-print"></i><span>ພິມຫຼາຍອໍເດີ</span></button>
+  `;
+
+  // 2) สร้างหน้า "ລາຍການ" รวม 13 ฟังก์ชัน แบ่งหมวดหมู่
+  const allPanel = document.createElement('div');
+  allPanel.id = 'ah-all-list';
+  allPanel.style.cssText = 'display:none;padding-bottom:110px';
+  allPanel.innerHTML = `
+    <div class="ah-head">
+      <button class="ah-back" type="button" onclick="ahShow('home')">‹</button>
+      <div>
+        <h2>ລາຍການທັງໝົດ</h2>
+        <div class="ah-muted">ລວມ 13 ຟັງຊັນໃນລະບົບ</div>
+      </div>
+    </div>
+    <div id="of-all-body"></div>
+  `;
+  wrap.appendChild(allPanel);
+
+  const findTileByText = needle =>
+    [...grid.querySelectorAll('.ah-tile')].find(el => (el.textContent || '').includes(needle));
+
+  const CATALOG_13 = [
+    { group: 'ຈັດການອໍເດີ', label: 'ສະແກນອໍເດີ', icon: 'fa-qrcode', bg: '#dcfce7', fg: '#16a34a', run: () => { const t = findTileByText('ສະແກນອໍເດີ'); if (t) t.click(); } },
+    { group: 'ຈັດການອໍເດີ', label: 'ອໍເດີລູກຄ້າ', icon: 'fa-box-open', bg: '#fff1dc', fg: '#d97706', badge: () => (window.orders || []).length, run: () => ahShow('orders') },
+    { group: 'ຈັດການອໍເດີ', label: 'ເພີ່ມອໍເດີໃໝ່', icon: 'fa-plus', bg: '#e8efff', fg: '#2563eb', run: () => { ahShow('orders'); if (typeof createNewOrder === 'function') createNewOrder(); } },
+    { group: 'ຈັດການອໍເດີ', label: 'ພິມຫຼາຍອໍເດີ', icon: 'fa-print', bg: '#e0e7ff', fg: '#4338ca', run: () => ahShow('bprint') },
+
+    { group: 'ຕິດຕໍ່ & ແຈ້ງເຕືອນ', label: 'ທັກຫາລູກຄ້າ', icon: 'fa-brands fa-whatsapp', bg: '#dcfce7', fg: '#16a34a', run: () => ahShow('contacts') },
+    { group: 'ຕິດຕໍ່ & ແຈ້ງເຕືອນ', label: 'ແຈ້ງສິນຄ້າມາຮອດ', icon: 'fa-bell', bg: '#ffedd5', fg: '#ea580c', badge: () => (window.orders || []).filter(o => o.status === 'Arrived').length, run: () => ahShow('arrived') },
+
+    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', label: 'ສະຫຼຸບຍອດ', icon: 'fa-chart-column', bg: '#e8efff', fg: '#2563eb', run: () => ahShow('summary') },
+    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', label: 'ຄ້າງຊຳລະ', icon: 'fa-hand-holding-dollar', bg: '#fee2e2', fg: '#dc2626', run: () => ahShow('due') },
+    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', label: 'ແບ່ງຄ່າສົ່ງ', icon: 'fa-truck-fast', bg: '#ede9fe', fg: '#7c3aed', run: () => ahShow('split') },
+
+    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ສິນຄ້າປະຈຳ', icon: 'fa-tags', bg: '#fce7f3', fg: '#db2777', run: () => ahShow('catalog') },
+    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ສິນຄ້າພ້ອມສົ່ງ', icon: 'fa-warehouse', bg: '#e0f2fe', fg: '#0284c7', run: () => ahShow('stock') },
+    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ທີ່ຢູ່ຂົນສົ່ງ', icon: 'fa-location-dot', bg: '#dcfce7', fg: '#16a34a', run: () => ahShow('addr') },
+    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ສຳຮອງຂໍ້ມູນ', icon: 'fa-download', bg: '#ede9fe', fg: '#7c3aed', run: () => { if (typeof exportBackup === 'function') exportBackup(); } }
+  ];
+
+  // 3) กรองหน้าหลักให้เหลือเฉพาะ 5 การ์ดที่ใช้ประจำ
+  const HOME_KEEP = ['ອໍເດີລູກຄ້າ', 'ທັກຫາລູກຄ້າ', 'ແຈ້ງສິນຄ້າມາຮອດ', 'ພິມຫຼາຍອໍເດີ', 'ທີ່ຢູ່ຂົນສົ່ງ'];
+  function applyHomeCards() {
+    grid.querySelectorAll('.ah-tile').forEach(tile => {
+      const txt = tile.textContent || '';
+      const keep = HOME_KEEP.some(k => txt.includes(k));
+      tile.setAttribute('data-of-home', keep ? '1' : '0');
+    });
+  }
+
+  function renderAllCatalog() {
+    const body = $('of-all-body');
+    if (!body) return;
+    const groups = [...new Set(CATALOG_13.map(x => x.group))];
+    body.innerHTML = groups.map(g => {
+      const items = CATALOG_13.filter(x => x.group === g);
+      return `
+        <div class="of-cat-title">${g}</div>
+        <div class="of-cat-grid">
+          ${items.map((item, idx) => {
+            const count = typeof item.badge === 'function' ? Number(item.badge() || 0) : 0;
+            const key = g + '::' + idx;
+            return `
+              <button type="button" class="of-item-btn" data-of-key="${key}">
+                ${count > 0 ? `<span class="of-item-badge">${count}</span>` : ''}
+                <span class="of-item-ic" style="background:${item.bg};color:${item.fg}"><i class="fa-solid ${item.icon}"></i></span>
+                <span>${item.label}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }).join('');
+  }
+
+  const mapByKey = {};
+  [...new Set(CATALOG_13.map(x => x.group))].forEach(g => {
+    CATALOG_13.filter(x => x.group === g).forEach((item, idx) => {
+      mapByKey[g + '::' + idx] = item;
+    });
+  });
+
+  allPanel.addEventListener('click', e => {
+    const btn = e.target.closest('[data-of-key]');
+    if (!btn) return;
+    const item = mapByKey[btn.dataset.ofKey];
+    if (item && typeof item.run === 'function') item.run();
+  });
+
+  // 4) ครอบ ahShow เพื่อรองรับแท็บ 'all' และอัปเดตสถานะปุ่มแถบล่าง
+  const _ahShow = window.ahShow;
+  window.ahShow = function (name) {
+    if (typeof _ahShow === 'function') _ahShow.apply(this, arguments);
+    if (allPanel) allPanel.style.display = name === 'all' ? 'block' : 'none';
+    if (name === 'all') renderAllCatalog();
+    applyHomeCards();
+
+    const activeTab =
+      name === 'home' ? 'home' :
+      name === 'all' ? 'all' :
+      name === 'summary' ? 'report' :
+      name === 'bprint' ? 'bprint' : null;
+
+    nav.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('on', activeTab && b.dataset.t === activeTab);
+    });
+  };
+
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const t = b.dataset.t;
+    if (t === 'all') {
+      e.stopImmediatePropagation();
+      ahShow('all');
+    } else if (t === 'bprint') {
+      e.stopImmediatePropagation();
+      ahShow('bprint');
+    }
+  }, true);
+
+  const _renderOrders = window.renderOrders;
+  if (typeof _renderOrders === 'function') {
+    window.renderOrders = function () {
+      _renderOrders.apply(this, arguments);
+      applyHomeCards();
+      if (allPanel.style.display === 'block') renderAllCatalog();
+    };
+  }
+
+  applyHomeCards();
+})();
+</script>   
     
 </body>
 </html>
