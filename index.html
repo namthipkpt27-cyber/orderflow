@@ -4387,8 +4387,9 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
 #np button{width:100%;border:0;border-radius:12px;padding:12px;margin-top:8px;font:600 15px 'Noto Sans Lao',sans-serif;background:#2563eb;color:#fff}
 #npView img{display:block;max-width:100%;margin:10px auto;border:1px solid #cbd5e1;background:#fff}
 #prArea img{display:block;width:100%}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
-// ===== ປິ້ນແບບໃໝ່: ປັບຂະໜາດໄດ້ 40-80 ມມ + ເບີຜູ້ຝາກ =====
+// ===== ປິ້ນແບບໃໝ່: ປັບຂະໜາດໄດ້ 40-80 ມມ + ເບີຜູ້ຝາກ + ຊື່ຂົນສົ່ງຕົວໃຫຍ່ສະເໝີ + QR =====
 (function () {
   const $ = id => document.getElementById(id);
   const KEY = 'orderflow_print2';
@@ -4406,6 +4407,11 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     <button id="npPrint">ປິ້ນ</button>
     <button id="npClose" style="background:#e8efff;color:#2563eb">ປິດ</button>
   </div></div>`);
+
+  const CARS = ['ຮຸ່ງອາລຸນ', 'ອານຸສິດ', 'ມີໄຊ'];
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const carOf = o => o.courier || CARS.find(c => (o.address || '').includes(c)) || '';
+  const dueOf = o => o.payStatus === 'paid' ? 0 : Math.max(0, calculateOrderSales(o) - (Number(o.deposit) || 0));
 
   const dims = () => o2.size === 'custom'
     ? [Math.min(80, Math.max(40, Number(o2.w) || 40)), Math.max(0, Number(o2.h) || 0)]
@@ -4429,29 +4435,44 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     return out;
   }
 
-  // ແຕ່ລະແຖວ: [ຂໍ້ຄວາມ, ຂະໜາດ, ໜາ, ກາງ]
   function rows(o) {
-    const sales = calculateOrderSales(o);
-    const paid = o.payStatus === 'paid';
-    const due = paid ? 0 : Math.max(0, sales - (Number(o.deposit) || 0));
     const phone = o.customerPhone || o.formPhone || '';
+    const car = carOf(o);
     const r = [['Wxter.shop', 4, 1, 1]];
     if (o2.phone) r.push(['ເບີຜູ້ຝາກ: ' + o2.phone, 2.7, 0, 1]);
-    if (o.courier && !(o.address || '').includes(o.courier)) r.push('line', [o.courier, 3.6, 1, 1]);
+    if (car) r.push('line', [car, 4.4, 1, 1]);
     r.push('line', ['ຜູ້ຮັບ: ' + (o.customerName || '-'), 3.6, 1]);
     if (phone) r.push(['ເບີ: ' + phone, 3.2, 1]);
-    const addr = (o.address || '').replace(/(ບໍລິສັດ)?(ຂົນສົ່ງ|ขนส่ง)\s*[:：]?\s*/g, '').replace(/\s*[,，]\s*/g, '\n').replace(/\s*(ເມືອງ|ແຂວງ)/g, '\n$1').replace(/\n\s*\n+/g, '\n').trim();
+    let addr = (o.address || '').replace(/(ບໍລິສັດ)?(ຂົນສົ່ງ|ขนส่ง)\s*[:：]?\s*/g, '');
+    CARS.concat(car && !CARS.includes(car) ? [car] : []).forEach(c => {
+      addr = addr.replace(new RegExp('(ສົ່ງ\\s*)?' + esc(c), 'g'), '');
+    });
+    addr = addr.replace(/\s*[,，]\s*/g, '\n').replace(/\s*(ເມືອງ|ແຂວງ)/g, '\n$1').replace(/[ \t]+\n/g, '\n').replace(/\n\s*\n+/g, '\n').trim();
     r.push([addr || '(ຍັງບໍ່ມີທີ່ຢູ່)', 2.8]);
-    const n = (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 0), 0);
-    r.push('line', ['#' + o.id + ' · ' + n + ' ຊິ້ນ', 2.5]);
-    if (o.cod && due > 0) r.push(['COD ₭ ' + fmt(due), 3.6, 1, 1]);
     return r;
   }
 
-  // ແຕ້ມເປັນຮູບ 8 ຈຸດ/ມມ. ຖ້າລົ້ນສະຕິກເກີ ຈະຫຍໍ້ຕົວໜັງສືລົງເອງ
+  function drawQR(ctx, text, x, y, size) {
+    if (typeof qrcode === 'undefined') return;
+    const q = qrcode(0, 'L');
+    q.addData(String(text));
+    q.make();
+    const n = q.getModuleCount();
+    const cell = Math.max(1, Math.floor(size / (n + 4)));
+    const off = Math.round((size - cell * n) / 2);
+    ctx.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (q.isDark(r, c)) ctx.fillRect(x + off + c * cell, y + off + r * cell, cell, cell);
+    }
+  }
+
   function render(o) {
     const [w, h] = dims(), S = 8, pad = 2 * S, W = w * S;
     const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    const cod = o.cod ? dueOf(o) : 0;
+    const qs = (h && h < 40 ? 11 : 15) * S;
+    const idPx = 2.3 * S;
+    const bottomH = 12 + qs + idPx * 1.4;
     let k = 1, plan, y;
     for (;;) {
       y = pad; plan = [];
@@ -4462,17 +4483,39 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
         ctx.font = font;
         wrap(ctx, t, W - pad * 2).forEach(s => { plan.push(['t', y + px * 1.1, s, font, center]); y += px * 1.45; });
       });
-      if (!h || y + pad <= h * S || k < 0.4) break;
+      if (!h || y + bottomH + pad <= h * S || k < 0.4) break;
       k -= 0.05;
     }
+    const H = h ? h * S : Math.ceil(y + bottomH + pad);
     cv.width = W;
-    cv.height = h ? h * S : Math.ceil(y + pad);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, cv.height);
+    cv.height = H;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#000';
     plan.forEach(p => {
       if (p[0] === 'line') ctx.fillRect(pad, p[1], W - pad * 2, 2);
       else { ctx.font = p[3]; ctx.textAlign = p[4] ? 'center' : 'left'; ctx.fillText(p[2], p[4] ? W / 2 : pad, p[1]); }
     });
+
+    const by = h ? H - pad - bottomH : y;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(pad, by + 4, W - pad * 2, 2);
+    const qy = by + 12;
+    const qx = cod ? pad : Math.round((W - qs) / 2);
+    drawQR(ctx, o.id, qx, qy, qs);
+    ctx.fillStyle = '#000';
+    ctx.font = "400 " + idPx + "px 'Noto Sans Lao', sans-serif";
+    ctx.textAlign = 'center';
+    ctx.fillText(o.id, qx + qs / 2, qy + qs + idPx);
+    if (cod) {
+      const rx = qx + qs + S, rw = W - pad - rx;
+      const t2 = '₭ ' + fmt(cod);
+      let fs = 3.4 * S;
+      ctx.font = '700 ' + fs + "px 'Noto Sans Lao', sans-serif";
+      while (ctx.measureText(t2).width > rw && fs > 10) { fs -= 1; ctx.font = '700 ' + fs + "px 'Noto Sans Lao', sans-serif"; }
+      ctx.textAlign = 'center';
+      ctx.fillText('COD', rx + rw / 2, qy + qs / 2 - fs * 0.2);
+      ctx.fillText(t2, rx + rw / 2, qy + qs / 2 + fs * 1.1);
+    }
     return cv;
   }
 
@@ -4526,7 +4569,6 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     window.print();
   };
 
-  // ໃຫ້ປຸ່ມປິ້ນເກົ່າທັງໝົດ ເປີດໜ້າໃໝ່ນີ້
   document.addEventListener('click', e => {
     const bulk = e.target.closest('#bp-go');
     const row = e.target.closest('.pr-btn');
