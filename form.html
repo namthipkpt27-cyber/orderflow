@@ -1,90 +1,141 @@
 <!DOCTYPE html>
 <html lang="lo">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ຟໍາມຂໍ້ມູນການຈັດສົ່ງສິນຄ້າ</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet">
-    <style>body { font-family: 'Noto Sans Lao', sans-serif; }</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ຂໍ້ມູນການຈັດສົ່ງ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap">
+<style>
+body{margin:0;background:#fff7f3;color:#2b2024;font-family:"Noto Sans Lao",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:460px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.35rem;margin:8px 0 4px}
+.sub{color:#7d6a70;margin:0 0 18px;font-size:.95rem}
+form{background:#fff;border:1px solid #ecd9d2;border-radius:16px;padding:18px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+label:first-of-type{margin-top:0}
+input,select{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:#2b2024;background:#fff7f3;border:1.5px solid #ecd9d2;border-radius:10px;padding:12px}
+button{width:100%;margin-top:20px;font:inherit;font-weight:700;font-size:1.05rem;color:#fff;background:#e0507a;border:0;border-radius:12px;padding:14px}
+button:disabled{opacity:.6}
+#msg{display:none;margin-top:14px;padding:12px;border-radius:10px;color:#c62f3b;border:1.5px solid #c62f3b;word-break:break-word}
+#done{display:none;text-align:center;background:#fff;border:1px solid #ecd9d2;border-radius:16px;padding:28px 18px}
+#done h2{color:#2f8f5b;margin:0 0 6px}
+</style>
 </head>
-<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+<body>
+<div class="wrap">
+  <h1>ຂໍ້ມູນສຳລັບຈັດສົ່ງ</h1>
+  <p class="sub" id="tag">ກະລຸນາຕື່ມຂໍ້ມູນໃຫ້ຄົບ ເພື່ອໃຫ້ພວກເຮົາຈັດສົ່ງສິນຄ້າໄດ້ຖືກຕ້ອງ</p>
 
-    <div class="bg-white w-full max-w-md p-6 rounded-2xl shadow-lg border border-gray-100">
-        <div id="formBox">
-            <h2 class="text-xl font-bold text-gray-800 text-center mb-1">📦 ຂໍ້ມູນການຈັດສົ່ງສິນຄ້າ</h2>
-            <p id="orderTag" class="text-sm text-blue-600 text-center font-semibold mb-1"></p>
-            <p class="text-sm text-gray-500 text-center mb-6">ກະລຸນາຕື່ມຂໍ້ມູນຂອງທ່ານໃຫ້ຄົບຖ້ວນ ເພື່ອຄວາມສະດວກໃນການຈັດສົ່ງ</p>
+  <form id="f" novalidate>
+    <label for="name">ຊື່ລູກຄ້າ</label>
+    <input id="name" type="text" autocomplete="name">
 
-            <form id="orderForm" class="space-y-4">
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-1">👤 ຊື່ ແລະ ນາມສະກຸນ</label>
-                    <input type="text" id="customerName" required
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        placeholder="ປ້ອນຊື່ ແລະ ນາມສະກຸນ ຂອງທ່ານ...">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-1">📞 ເບີໂທລະສັບ</label>
-                    <input type="tel" id="customerPhone" required
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        placeholder="ຕົວຢ່າງ: 20xxxxxxxx">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-1">📍 ທີ່ຢູ່ຈັດສົ່ງ / ສາຂາຂົນສົ່ງ</label>
-                    <textarea id="customerAddress" rows="3" required
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        placeholder="ລະບຸ ບ້ານ, ເມືອງ, ແຂວງ ຫຼື ຂົນສົ່ງ (ອານຸສິດ, ຮຸ່ງອາລຸນ [HAL], ມີໄຊ)..."></textarea>
-                </div>
-                <p id="errMsg" class="text-sm text-red-600 hidden"></p>
-                <button type="submit" id="submitBtn"
-                    style="background-color:#2563eb;color:white;padding:12px;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;width:100%">
-                    ສົ່ງຂໍ້ມູນ
-                </button>
-            </form>
-        </div>
+    <label for="phone">ເບີໂທ</label>
+    <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="020 xxxx xxxx">
 
-        <div id="doneBox" class="hidden text-center py-6">
-            <div class="text-5xl mb-3">✅</div>
-            <h2 class="text-lg font-bold text-gray-800 mb-1">ສົ່ງຂໍ້ມູນສຳເລັດແລ້ວ</h2>
-            <p class="text-sm text-gray-500">ຂອບໃຈຫຼາຍໆ 🙏 ພວກເຮົາໄດ້ຮັບທີ່ຢູ່ຂອງທ່ານແລ້ວ</p>
-        </div>
-    </div>
+    <label for="village">ບ້ານ</label>
+    <input id="village" type="text">
 
-    <script>
-        const SUPABASE_URL = 'https://tcdrbajzopirxtkfhtsp.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_5bkb2MakZLOKOPnyO2lTWQ_yexhHX4G';
-        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    <label for="district">ເມືອງ</label>
+    <input id="district" type="text">
 
-        const orderId = (new URLSearchParams(location.search).get('o') || '').trim();
-        if (orderId) document.getElementById('orderTag').textContent = 'ອໍເດີ #' + orderId;
+    <label for="province">ແຂວງ</label>
+    <select id="province">
+      <option value="">-- ເລືອກແຂວງ --</option>
+      <option>ນະຄອນຫຼວງວຽງຈັນ</option>
+      <option>ຜົ້ງສາລີ</option>
+      <option>ຫຼວງນ້ຳທາ</option>
+      <option>ອຸດົມໄຊ</option>
+      <option>ບໍ່ແກ້ວ</option>
+      <option>ຫຼວງພະບາງ</option>
+      <option>ຫົວພັນ</option>
+      <option>ໄຊຍະບູລີ</option>
+      <option>ຊຽງຂວາງ</option>
+      <option>ວຽງຈັນ</option>
+      <option>ບໍລິຄຳໄຊ</option>
+      <option>ຄຳມ່ວນ</option>
+      <option>ສະຫວັນນະເຂດ</option>
+      <option>ສາລະວັນ</option>
+      <option>ເຊກອງ</option>
+      <option>ຈຳປາສັກ</option>
+      <option>ອັດຕະປື</option>
+      <option>ໄຊສົມບູນ</option>
+    </select>
 
-        document.getElementById('orderForm').addEventListener('submit', async function (e) {
-            e.preventDefault();
-            const btn = document.getElementById('submitBtn');
-            const err = document.getElementById('errMsg');
-            err.classList.add('hidden');
-            btn.disabled = true;
-            btn.textContent = 'ກຳລັງສົ່ງ...';
+    <label for="branch">ສາຂາຈັດສົ່ງ</label>
+    <input id="branch" type="text" placeholder="ເຊັ່ນ: ອານຸສິດ ສາຂາ...">
 
-            const { error } = await db.from('address_forms').insert({
-                order_id: orderId || 'unknown',
-                customer_name: document.getElementById('customerName').value.trim(),
-                phone: document.getElementById('customerPhone').value.trim(),
-                address: document.getElementById('customerAddress').value.trim()
-            });
+    <button id="btn" type="submit">ສົ່ງຂໍ້ມູນ</button>
+    <div id="msg"></div>
+  </form>
 
-            if (error) {
-                err.textContent = 'ສົ່ງບໍ່ສຳເລັດ: ' + (error.message || error.code);
+  <div id="done">
+    <h2>ຮັບຂໍ້ມູນແລ້ວ ຂອບໃຈ!</h2>
+    <p>ພວກເຮົາໄດ້ຮັບທີ່ຢູ່ຂອງທ່ານແລ້ວ</p>
+  </div>
+</div>
 
-                err.classList.remove('hidden');
-                btn.disabled = false;
-                btn.textContent = 'ສົ່ງຂໍ້ມູນ';
-                return;
-            }
-            document.getElementById('formBox').classList.add('hidden');
-            document.getElementById('doneBox').classList.remove('hidden');
-        });
-    </script>
+<script>
+var URL_DB = "https://tcdrbajzopirxtkfhtsp.supabase.co";
+var KEY = "sb_publishable_5bkb2MakZLOKOPny02lTWQ_yexhHX4G";
+
+var f = document.getElementById("f");
+var btn = document.getElementById("btn");
+var msg = document.getElementById("msg");
+var order = (new URLSearchParams(location.search).get("o") || "").trim();
+if (order) document.getElementById("tag").textContent = "ອໍເດີ #" + order;
+
+function v(id){ return document.getElementById(id).value.trim(); }
+function phoneClean(s){
+  var lao = "໐໑໒໓໔໕໖໗໘໙";
+  s = s.replace(/[໐-໙]/g, function(c){ return lao.indexOf(c); });
+  return s.replace(/[^\d+]/g, "");
+}
+function err(t){ msg.textContent = t; msg.style.display = "block"; }
+
+f.addEventListener("submit", function(e){
+  e.preventDefault();
+  msg.style.display = "none";
+
+  var d = {
+    order_id: order || "unknown",
+    customer_name: v("name"),
+    phone: phoneClean(v("phone")),
+    village: v("village"),
+    district: v("district"),
+    province: document.getElementById("province").value,
+    delivery_branch: v("branch")
+  };
+
+  if(!d.customer_name || !d.village || !d.district || !d.province || !d.delivery_branch){
+    return err("ກະລຸນາຕື່ມຂໍ້ມູນໃຫ້ຄົບທຸກຊ່ອງ");
+  }
+  if(d.phone.replace(/\D/g,"").length < 8){
+    return err("ເບີໂທບໍ່ຖືກຕ້ອງ ກະລຸນາກວດອີກຄັ້ງ");
+  }
+  d.address = "ບ້ານ " + d.village + " ເມືອງ " + d.district + " ແຂວງ " + d.province + " ສົ່ງ " + d.delivery_branch;
+
+  btn.disabled = true;
+  btn.textContent = "ກຳລັງສົ່ງ...";
+
+  fetch(URL_DB + "/rest/v1/address_forms", {
+    method: "POST",
+    headers: {
+      "apikey": KEY,
+      "Content-Type": "application/json",
+      "Prefer": "return=minimal"
+    },
+    body: JSON.stringify(d)
+  }).then(function(r){
+    if(!r.ok){ return r.text().then(function(t){ throw new Error(t); }); }
+    f.style.display = "none";
+    document.getElementById("done").style.display = "block";
+  }).catch(function(x){
+    btn.disabled = false;
+    btn.textContent = "ສົ່ງຂໍ້ມູນ";
+    err("ສົ່ງບໍ່ສຳເລັດ: " + x.message);
+  });
+});
+</script>
 </body>
 </html>
