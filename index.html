@@ -5017,6 +5017,349 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     font-weight: 700;
     padding: 1px 7px;
   }
+   <style id="of-trust-patch-css">
+  /* ===== ปรับโทนรวมและส่วนหัวแบบ Mockup (Wxter.shop) ===== */
+  #appHome {
+    --of-a: #1d63dc;
+    --of-a2: #22b8cf;
+    --of-soft: #e8f1ff;
+    --of-ln: #e2e8f0;
+    --of-bg: #f1f5f9;
+    background: var(--of-bg) !important;
+    padding: 0 0 calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #appHome .wrap {
+    max-width: 980px !important;
+    margin: 0 auto !important;
+  }
+
+  /* Header ไล่สีน้ำเงิน-ฟ้า */
+  #ah-home > .ah-head,
+  #ah-all-list > .ah-head {
+    background: linear-gradient(115deg, #1d5ed7 0%, #1994d1 55%, #2ec4b6 100%) !important;
+    border-radius: 0 0 28px 28px !important;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 18px 66px !important;
+    margin: 0 !important;
+    color: #fff !important;
+    position: relative;
+  }
+  #ah-all-list > .ah-head {
+    padding-bottom: 24px !important;
+    margin-bottom: 14px !important;
+  }
+  #ah-home > .ah-head h2,
+  #ah-all-list > .ah-head h2 {
+    color: #fff !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+  }
+  #ah-home > .ah-head .ah-muted,
+  #ah-all-list > .ah-head .ah-muted {
+    color: rgba(255,255,255,0.9) !important;
+    font-size: 12px !important;
+  }
+  #ah-home > .ah-head .ah-ic {
+    background: #fff !important;
+    color: #1d5ed7 !important;
+    width: 48px !important;
+    height: 48px !important;
+    border-radius: 14px !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  }
+  .of-verified-pill {
+    margin-left: 8px;
+    background: rgba(255,255,255,0.22);
+    border: 1px solid rgba(255,255,255,0.35);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  /* การ์ดสรุปยอดขายซ้อนบน Header */
+  #hm-sum {
+    max-width: 680px;
+    margin: -48px auto 14px !important;
+    background: #fff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 20px !important;
+    padding: 16px 18px !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08) !important;
+    position: relative;
+    z-index: 2;
+  }
+  #hm-sum .hm-top {
+    font-size: 15px !important;
+    color: #0f172a;
+    gap: 8px;
+  }
+  .of-sum-tabs {
+    margin-left: auto;
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .of-sum-tabs button {
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .of-sum-tabs button.on {
+    background: #fff;
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  #hm-sum .hm-big {
+    color: #0f172a !important;
+    font-size: 20px !important;
+  }
+
+  /* ช่องค้นหา */
+  #hm-search {
+    max-width: 680px;
+    margin: 0 auto 14px !important;
+    padding: 0 12px;
+  }
+  #hm-q {
+    border-radius: 14px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  #hm-bk, #hm-res {
+    max-width: 680px;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  /* ===== หน้าหลัก: หัวข้อ "ບໍລິການທີ່ໃຊ້ປະຈຳ" + การ์ดสีสด 5 ใบ ===== */
+  .of-home-sec-title {
+    max-width: 680px;
+    margin: 6px auto 10px;
+    padding: 0 16px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #appHome .ah-grid {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 0 12px;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  @media (max-width: 520px) {
+    #appHome .ah-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+  }
+  #appHome .ah-grid .ah-tile[data-of-home="0"] {
+    display: none !important;
+  }
+  #appHome .ah-grid .ah-tile[data-of-home="1"] {
+    position: relative;
+    background: #fff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 18px !important;
+    padding: 0 0 12px !important;
+    overflow: hidden;
+    text-align: left !important;
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+  }
+  #appHome .ah-grid .ah-tile[data-of-home="1"]::after {
+    display: none !important;
+  }
+  #appHome .ah-grid .ah-tile[data-of-home="1"] .ah-ic {
+    width: 100% !important;
+    height: 78px !important;
+    border-radius: 0 !important;
+    margin: 0 0 10px !important;
+    font-size: 32px !important;
+    color: #fff !important;
+    display: grid !important;
+    place-items: center !important;
+  }
+  .of-tile-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    padding: 0 12px;
+    line-height: 1.25;
+  }
+  .of-tile-sub {
+    font-size: 11px;
+    font-weight: 400;
+    color: #64748b;
+    padding: 2px 12px 0;
+    line-height: 1.25;
+  }
+  #appHome .ah-grid .ah-tile[data-of-home="1"] .ah-badge {
+    top: 8px !important;
+    right: 8px !important;
+    background: #fff !important;
+    color: #dc2626 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  }
+  /* สีหัวการ์ดไล่ระดับทั้ง 5 ใบตามรูปที่ 2 */
+  #appHome .ah-tile[data-of-card="orders"] .ah-ic { background: linear-gradient(135deg, #f59e0b, #fbbf24) !important; }
+  #appHome .ah-tile[data-of-card="wa"] .ah-ic     { background: linear-gradient(135deg, #10b981, #22c55e) !important; }
+  #appHome .ah-tile[data-of-card="arr"] .ah-ic    { background: linear-gradient(135deg, #ef4444, #fb923c) !important; }
+  #appHome .ah-tile[data-of-card="bprint"] .ah-ic { background: linear-gradient(135deg, #3b82f6, #6366f1) !important; }
+  #appHome .ah-tile[data-of-card="addr"] .ah-ic   { background: linear-gradient(135deg, #059669, #34d399) !important; }
+
+  /* ===== หน้า ລາຍການທັງໝົດ (13 รายการ แบ่งกล่องหมวดหมู่แนวนอนมีลูกศร >) ===== */
+  #ah-all-list .of-all-wrap {
+    padding: 0 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #ah-all-list .of-all-search {
+    background: #fff;
+    border-radius: 999px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #64748b;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin: 0 14px 14px;
+  }
+  #ah-all-list .of-all-search input {
+    border: 0;
+    outline: 0;
+    width: 100%;
+    font-size: 13px;
+    font-family: inherit;
+    color: #0f172a;
+    background: transparent;
+  }
+  #ah-all-list .of-cat-box {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  #ah-all-list .of-cat-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #ah-all-list .of-cat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 480px) {
+    #ah-all-list .of-cat-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  #ah-all-list .of-item-btn {
+    position: relative;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+  }
+  #ah-all-list .of-item-btn:active {
+    transform: scale(0.98);
+  }
+  #ah-all-list .of-item-ic {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    flex: none;
+  }
+  #ah-all-list .of-item-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #ah-all-list .of-item-chev {
+    color: #94a3b8;
+    font-size: 14px;
+    flex: none;
+  }
+  #ah-all-list .of-item-badge {
+    position: absolute;
+    top: -6px;
+    right: -4px;
+    background: #2563eb;
+    color: #fff;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+  }
+  #ah-all-list .of-item-badge.red {
+    background: #e11d48;
+  }
+
+  /* ===== แถบเมนูด้านล่าง 4 ปุ่ม ===== */
+  #hm-nav {
+    max-width: 480px !important;
+    border-radius: 999px !important;
+    padding: 8px 10px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+  }
+  #hm-nav button {
+    min-width: 0;
+    padding: 4px 2px;
+  }
+  #hm-nav button span {
+    font-size: 10.5px;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #hm-nav button.on {
+    color: #1d5ed7 !important;
+  }
 </style>
 
 <script id="of-trust-patch-js">
@@ -5024,31 +5367,108 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   const $ = id => document.getElementById(id);
   const app = $('appHome');
   const wrap = app && app.querySelector('.wrap');
-  const grid = $('ah-home') && $('ah-home').querySelector('.ah-grid');
+  const home = $('ah-home');
+  const grid = home && home.querySelector('.ah-grid');
   const nav = $('hm-nav');
-  if (!app || !wrap || !grid || !nav) return;
+  if (!app || !wrap || !home || !grid || !nav) return;
 
-  // 1) ปรับแถบเมนูด้านล่าง: ໜ້າຫຼັກ | ລາຍການ | ລາຍງານ | ພິມຫຼາຍອໍເດີ
+  // 1) เพิ่มป้าย Merchant Verified ใน Header หน้าหลัก
+  const homeHead = home.querySelector('.ah-head');
+  if (homeHead && !homeHead.querySelector('.of-verified-pill')) {
+    const bell = $('hm-bell');
+    const pill = document.createElement('span');
+    pill.className = 'of-verified-pill';
+    pill.innerHTML = '<i class="fa-solid fa-circle-check"></i> Merchant Verified';
+    if (bell) homeHead.insertBefore(pill, bell);
+    else homeHead.appendChild(pill);
+  }
+
+  // 2) เพิ่มปุ่มสลับ ມື້ນີ້ / ເດືອນນີ້ บนการ์ดสรุปยอด
+  const sumTop = document.querySelector('#hm-sum .hm-top');
+  if (sumTop && !sumTop.querySelector('.of-sum-tabs')) {
+    const eye = $('hm-eye');
+    const tabs = document.createElement('div');
+    tabs.className = 'of-sum-tabs';
+    tabs.innerHTML = '<button type="button" class="on">ມື້ນີ້</button><button type="button">ເດືອນນີ້</button>';
+    if (eye) sumTop.insertBefore(tabs, eye);
+    tabs.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    });
+  }
+
+  // 3) เพิ่มหัวข้อ "ບໍລິການທີ່ໃຊ້ປະຈຳ" เหนือการ์ด 5 ใบ
+  if (!home.querySelector('.of-home-sec-title')) {
+    const t = document.createElement('div');
+    t.className = 'of-home-sec-title';
+    t.innerHTML = '<i class="fa-solid fa-thumbtack" style="color:#ef4444"></i> ບໍລິການທີ່ໃຊ້ປະຈຳ';
+    grid.parentNode.insertBefore(t, grid);
+  }
+
+  // 4) ปรับแถบเมนูด้านล่าง: ໜ້າຫຼັກ | ລາຍການ | ລາຍງານ | ພິມຫຼາຍອໍເດີ
   nav.innerHTML = `
     <button type="button" data-t="home" class="on"><i class="fa-solid fa-house"></i><span>ໜ້າຫຼັກ</span></button>
-    <button type="button" data-t="all" data-of-nav="all"><i class="fa-solid fa-list"></i><span>ລາຍການ</span></button>
+    <button type="button" data-t="all"><i class="fa-solid fa-list"></i><span>ລາຍການ</span></button>
     <button type="button" data-t="report"><i class="fa-solid fa-chart-column"></i><span>ລາຍງານ</span></button>
-    <button type="button" data-t="bprint" data-of-nav="bprint" title="ພິມຫຼາຍອໍເດີ"><i class="fa-solid fa-print"></i><span>ພິມຫຼາຍອໍເດີ</span></button>
+    <button type="button" data-t="bprint" title="ພິມຫຼາຍອໍເດີ"><i class="fa-solid fa-print"></i><span>ພິມຫຼາຍອໍເດີ</span></button>
   `;
 
-  // 2) สร้างหน้า "ລາຍການ" รวม 13 ฟังก์ชัน แบ่งหมวดหมู่
+  // 5) ตกแต่งและกรองหน้าหลักให้เหลือ 5 การ์ดสีสดพร้อมคำอธิบาย
+  const HOME_META = [
+    { key: 'orders', match: 'ອໍເດີລູກຄ້າ', title: 'ອໍເດີລູກຄ້າ', sub: 'ຈັດການອໍເດີທັງໝົດ' },
+    { key: 'wa',     match: 'ທັກຫາລູກຄ້າ', title: 'ທັກຫາລູກຄ້າ', sub: 'ຕິດຕໍ່ ແລະ ຕິດຕາມລູກຄ້າ' },
+    { key: 'arr',    match: 'ແຈ້ງສິນຄ້າມາຮອດ', title: 'ແຈ້ງສິນຄ້າມາຮອດ', sub: 'ແຈ້ງເຕືອນລູກຄ້າຮັບເຄື່ອງ' },
+    { key: 'bprint', match: 'ພິມຫຼາຍອໍເດີ', title: 'ພິມຫຼາຍອໍເດີ', sub: 'ພິມໃບບິນ ແລະ ໃບຈັດສົ່ງ' },
+    { key: 'addr',   match: 'ທີ່ຢູ່ຂົນສົ່ງ', title: 'ທີ່ຢູ່ຂົນສົ່ງ', sub: 'ຈັດການທີ່ຢູ່ ແລະ ສາຍຂົນສົ່ງ' }
+  ];
+
+  function applyHomeCards() {
+    grid.querySelectorAll('.ah-tile').forEach(tile => {
+      const txt = tile.textContent || '';
+      const meta = HOME_META.find(m => txt.includes(m.match));
+      if (!meta) {
+        tile.setAttribute('data-of-home', '0');
+        return;
+      }
+      tile.setAttribute('data-of-home', '1');
+      tile.setAttribute('data-of-card', meta.key);
+      if (!tile.querySelector('.of-tile-title')) {
+        const ic = tile.querySelector('.ah-ic');
+        const badge = tile.querySelector('.ah-badge');
+        tile.innerHTML = '';
+        if (badge) tile.appendChild(badge);
+        if (ic) tile.appendChild(ic);
+        const tt = document.createElement('div');
+        tt.className = 'of-tile-title';
+        tt.textContent = meta.title;
+        const ss = document.createElement('div');
+        ss.className = 'of-tile-sub';
+        ss.textContent = meta.sub;
+        tile.appendChild(tt);
+        tile.appendChild(ss);
+      }
+    });
+  }
+
+  // 6) สร้างหน้า "ລາຍການທັງໝົດ" (13 ฟังก์ชัน + ช่องค้นหา + ปุ่มออกจากระบบ)
   const allPanel = document.createElement('div');
   allPanel.id = 'ah-all-list';
   allPanel.style.cssText = 'display:none;padding-bottom:110px';
   allPanel.innerHTML = `
     <div class="ah-head">
-      <button class="ah-back" type="button" onclick="ahShow('home')">‹</button>
+      <button class="ah-back" type="button" onclick="ahShow('home')" style="background:rgba(255,255,255,.2);border:0;color:#fff">‹</button>
       <div>
         <h2>ລາຍການທັງໝົດ</h2>
-        <div class="ah-muted">ລວມ 13 ຟັງຊັນໃນລະບົບ</div>
+        <div class="ah-muted">ລວມ 13 ຟັງຊັນການຈັດການຮ້ານຄ້າ</div>
       </div>
+      <span class="of-verified-pill" style="margin-left:auto"><i class="fa-solid fa-circle-check"></i> Merchant Verified</span>
     </div>
-    <div id="of-all-body"></div>
+    <div class="of-all-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="search" id="of-all-q" placeholder="ຄົ້ນຫາຟັງຊັນ, ເລກບິນ, ລາຍການ...">
+    </div>
+    <div class="of-all-wrap" id="of-all-body"></div>
   `;
   wrap.appendChild(allPanel);
 
@@ -5056,78 +5476,86 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     [...grid.querySelectorAll('.ah-tile')].find(el => (el.textContent || '').includes(needle));
 
   const CATALOG_13 = [
-    { group: 'ຈັດການອໍເດີ', label: 'ສະແກນອໍເດີ', icon: 'fa-qrcode', bg: '#dcfce7', fg: '#16a34a', run: () => { const t = findTileByText('ສະແກນອໍເດີ'); if (t) t.click(); } },
-    { group: 'ຈັດການອໍເດີ', label: 'ອໍເດີລູກຄ້າ', icon: 'fa-box-open', bg: '#fff1dc', fg: '#d97706', badge: () => (window.orders || []).length, run: () => ahShow('orders') },
-    { group: 'ຈັດການອໍເດີ', label: 'ເພີ່ມອໍເດີໃໝ່', icon: 'fa-plus', bg: '#e8efff', fg: '#2563eb', run: () => { ahShow('orders'); if (typeof createNewOrder === 'function') createNewOrder(); } },
-    { group: 'ຈັດການອໍເດີ', label: 'ພິມຫຼາຍອໍເດີ', icon: 'fa-print', bg: '#e0e7ff', fg: '#4338ca', run: () => ahShow('bprint') },
+    { group: 'ຈັດການອໍເດີ', iconGroup: '📦', label: 'ສະແກນອໍເດີ', icon: 'fa-qrcode', bg: '#dcfce7', fg: '#16a34a', run: () => { const t = findTileByText('ສະແກນອໍເດີ'); if (t) t.click(); } },
+    { group: 'ຈັດການອໍເດີ', iconGroup: '📦', label: 'ອໍເດີລູກຄ້າ', icon: 'fa-box-open', bg: '#fef3c7', fg: '#d97706', badge: () => (window.orders || []).length, badgeCls: '', run: () => ahShow('orders') },
+    { group: 'ຈັດການອໍເດີ', iconGroup: '📦', label: 'ເພີ່ມອໍເດີໃໝ່', icon: 'fa-plus', bg: '#e0e7ff', fg: '#2563eb', run: () => { ahShow('orders'); if (typeof createNewOrder === 'function') createNewOrder(); } },
+    { group: 'ຈັດການອໍເດີ', iconGroup: '📦', label: 'ພິມຫຼາຍອໍເດີ', icon: 'fa-print', bg: '#dbeafe', fg: '#1d4ed8', run: () => ahShow('bprint') },
 
-    { group: 'ຕິດຕໍ່ & ແຈ້ງເຕືອນ', label: 'ທັກຫາລູກຄ້າ', icon: 'fa-brands fa-whatsapp', bg: '#dcfce7', fg: '#16a34a', run: () => ahShow('contacts') },
-    { group: 'ຕິດຕໍ່ & ແຈ້ງເຕືອນ', label: 'ແຈ້ງສິນຄ້າມາຮອດ', icon: 'fa-bell', bg: '#ffedd5', fg: '#ea580c', badge: () => (window.orders || []).filter(o => o.status === 'Arrived').length, run: () => ahShow('arrived') },
+    { group: 'ຕິດຕໍ່ & ແຈ້ງເຕືອນ', iconGroup: '💬', label: 'ທັກຫາລູກຄ້າ', icon: 'fa-brands fa-whatsapp', bg: '#dcfce7', fg: '#16a34a', run: () => ahShow('contacts') },
+    { group: 'ຕິດຕໍ່ & ແຈ້ງເຕືອນ', iconGroup: '💬', label: 'ແຈ້ງສິນຄ້າມາຮອດ', icon: 'fa-bell', bg: '#ffedd5', fg: '#ea580c', badge: () => (window.orders || []).filter(o => o.status === 'Arrived').length, badgeCls: 'red', run: () => ahShow('arrived') },
 
-    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', label: 'ສະຫຼຸບຍອດ', icon: 'fa-chart-column', bg: '#e8efff', fg: '#2563eb', run: () => ahShow('summary') },
-    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', label: 'ຄ້າງຊຳລະ', icon: 'fa-hand-holding-dollar', bg: '#fee2e2', fg: '#dc2626', run: () => ahShow('due') },
-    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', label: 'ແບ່ງຄ່າສົ່ງ', icon: 'fa-truck-fast', bg: '#ede9fe', fg: '#7c3aed', run: () => ahShow('split') },
+    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', iconGroup: '💰', label: 'ສະຫຼຸບຍອດ', icon: 'fa-chart-column', bg: '#e0f2fe', fg: '#0284c7', run: () => ahShow('summary') },
+    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', iconGroup: '💰', label: 'ຄ້າງຊຳລະ', icon: 'fa-hand-holding-dollar', bg: '#fee2e2', fg: '#dc2626', run: () => ahShow('due') },
+    { group: 'ການເງິນ & ສະຫຼຸບຍອດ', iconGroup: '💰', label: 'ແບ່ງຄ່າສົ່ງ', icon: 'fa-truck-fast', bg: '#dbeafe', fg: '#2563eb', run: () => ahShow('split') },
 
-    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ສິນຄ້າປະຈຳ', icon: 'fa-tags', bg: '#fce7f3', fg: '#db2777', run: () => ahShow('catalog') },
-    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ສິນຄ້າພ້ອມສົ່ງ', icon: 'fa-warehouse', bg: '#e0f2fe', fg: '#0284c7', run: () => ahShow('stock') },
-    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ທີ່ຢູ່ຂົນສົ່ງ', icon: 'fa-location-dot', bg: '#dcfce7', fg: '#16a34a', run: () => ahShow('addr') },
-    { group: 'ສິນຄ້າ & ລະບົບ', label: 'ສຳຮອງຂໍ້ມູນ', icon: 'fa-download', bg: '#ede9fe', fg: '#7c3aed', run: () => { if (typeof exportBackup === 'function') exportBackup(); } }
+    { group: 'ສິນຄ້າ & ຄັງສິນຄ້າ', iconGroup: '🏪', label: 'ສິນຄ້າປະຈຳ', icon: 'fa-tags', bg: '#fce7f3', fg: '#db2777', run: () => ahShow('catalog') },
+    { group: 'ສິນຄ້າ & ຄັງສິນຄ້າ', iconGroup: '🏪', label: 'ສິນຄ້າພ້ອມສົ່ງ', icon: 'fa-warehouse', bg: '#e0f2fe', fg: '#0369a1', run: () => ahShow('stock') },
+
+    { group: 'ຂໍ້ມູນຂົນສົ່ງ & ລະບົບ', iconGroup: '📍', label: 'ທີ່ຢູ່ຂົນສົ່ງ', icon: 'fa-location-dot', bg: '#dcfce7', fg: '#16a34a', run: () => ahShow('addr') },
+    { group: 'ຂໍ້ມູນຂົນສົ່ງ & ລະບົບ', iconGroup: '📍', label: 'ສຳຮອງຂໍ້ມູນ', icon: 'fa-download', bg: '#ede9fe', fg: '#7c3aed', run: () => { if (typeof exportBackup === 'function') exportBackup(); } }
   ];
 
-  // 3) กรองหน้าหลักให้เหลือเฉพาะ 5 การ์ดที่ใช้ประจำ
-  const HOME_KEEP = ['ອໍເດີລູກຄ້າ', 'ທັກຫາລູກຄ້າ', 'ແຈ້ງສິນຄ້າມາຮອດ', 'ພິມຫຼາຍອໍເດີ', 'ທີ່ຢູ່ຂົນສົ່ງ'];
-  function applyHomeCards() {
-    grid.querySelectorAll('.ah-tile').forEach(tile => {
-      const txt = tile.textContent || '';
-      const keep = HOME_KEEP.some(k => txt.includes(k));
-      tile.setAttribute('data-of-home', keep ? '1' : '0');
-    });
-  }
+  const mapByKey = {};
+  CATALOG_13.forEach((item, i) => { mapByKey['k' + i] = item; });
 
   function renderAllCatalog() {
     const body = $('of-all-body');
     if (!body) return;
+    const q = ($('of-all-q') && $('of-all-q').value || '').trim().toLowerCase();
     const groups = [...new Set(CATALOG_13.map(x => x.group))];
-    body.innerHTML = groups.map(g => {
-      const items = CATALOG_13.filter(x => x.group === g);
+    let html = groups.map(g => {
+      const items = CATALOG_13
+        .map((it, idx) => ({ it, key: 'k' + idx }))
+        .filter(x => x.it.group === g && (!q || x.it.label.toLowerCase().includes(q)));
+      if (!items.length) return '';
       return `
-        <div class="of-cat-title">${g}</div>
-        <div class="of-cat-grid">
-          ${items.map((item, idx) => {
-            const count = typeof item.badge === 'function' ? Number(item.badge() || 0) : 0;
-            const key = g + '::' + idx;
-            return `
-              <button type="button" class="of-item-btn" data-of-key="${key}">
-                ${count > 0 ? `<span class="of-item-badge">${count}</span>` : ''}
-                <span class="of-item-ic" style="background:${item.bg};color:${item.fg}"><i class="fa-solid ${item.icon}"></i></span>
-                <span>${item.label}</span>
-              </button>
-            `;
-          }).join('')}
+        <div class="of-cat-box">
+          <div class="of-cat-title">${items[0].it.iconGroup} ${g}</div>
+          <div class="of-cat-grid">
+            ${items.map(({ it, key }) => {
+              const count = typeof it.badge === 'function' ? Number(it.badge() || 0) : 0;
+              return `
+                <button type="button" class="of-item-btn" data-of-key="${key}">
+                  ${count > 0 ? `<span class="of-item-badge ${it.badgeCls || ''}">${count}</span>` : ''}
+                  <span class="of-item-ic" style="background:${it.bg};color:${it.fg}"><i class="fa-solid ${it.icon}"></i></span>
+                  <span class="of-item-label">${it.label}</span>
+                  <span class="of-item-chev">›</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
         </div>
       `;
     }).join('');
+
+    if (!q) {
+      html += `
+        <button type="button" class="of-cat-box" id="of-logout-btn" style="display:flex;align-items:center;gap:10px;border:1px solid #e2e8f0;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:#475569">
+          <span class="of-item-ic" style="background:#f1f5f9;color:#475569"><i class="fa-solid fa-right-from-bracket"></i></span>
+          <span>ອອກຈາກລະບົບ</span>
+        </button>
+      `;
+    }
+    body.innerHTML = html || '<div class="ah-empty">ບໍ່ພົບຟັງຊັນທີ່ຄົ້ນຫາ</div>';
   }
 
-  const mapByKey = {};
-  [...new Set(CATALOG_13.map(x => x.group))].forEach(g => {
-    CATALOG_13.filter(x => x.group === g).forEach((item, idx) => {
-      mapByKey[g + '::' + idx] = item;
-    });
-  });
-
+  $('of-all-q').addEventListener('input', renderAllCatalog);
   allPanel.addEventListener('click', e => {
+    if (e.target.closest('#of-logout-btn')) {
+      if (typeof signOut === 'function') signOut();
+      return;
+    }
     const btn = e.target.closest('[data-of-key]');
     if (!btn) return;
     const item = mapByKey[btn.dataset.ofKey];
     if (item && typeof item.run === 'function') item.run();
   });
 
-  // 4) ครอบ ahShow เพื่อรองรับแท็บ 'all' และอัปเดตสถานะปุ่มแถบล่าง
+  // 7) ครอบ ahShow และแถบเมนูด้านล่าง
   const _ahShow = window.ahShow;
   window.ahShow = function (name) {
     if (typeof _ahShow === 'function') _ahShow.apply(this, arguments);
-    if (allPanel) allPanel.style.display = name === 'all' ? 'block' : 'none';
+    allPanel.style.display = name === 'all' ? 'block' : 'none';
     if (name === 'all') renderAllCatalog();
     applyHomeCards();
 
@@ -5136,7 +5564,6 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
       name === 'all' ? 'all' :
       name === 'summary' ? 'report' :
       name === 'bprint' ? 'bprint' : null;
-
     nav.querySelectorAll('button').forEach(b => {
       b.classList.toggle('on', activeTab && b.dataset.t === activeTab);
     });
@@ -5145,13 +5572,9 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   nav.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    const t = b.dataset.t;
-    if (t === 'all') {
+    if (b.dataset.t === 'all' || b.dataset.t === 'bprint') {
       e.stopImmediatePropagation();
-      ahShow('all');
-    } else if (t === 'bprint') {
-      e.stopImmediatePropagation();
-      ahShow('bprint');
+      ahShow(b.dataset.t);
     }
   }, true);
 
@@ -5166,7 +5589,7 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
 
   applyHomeCards();
 })();
-</script>   
+</script> 
     
 </body>
 </html>
