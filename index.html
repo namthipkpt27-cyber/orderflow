@@ -4296,6 +4296,90 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   renderOrders();
 })();
 </script>
+<script>
+// ===== ดึงเบอร์โทรที่ลูกค้ากรอกในฟอร์ม มาแสดงในออเดอร์ =====
+(function () {
+  let busy = false;
+
+  async function syncPhones() {
+    if (busy || !db || !currentUser || !window.__ordersLoaded) return;
+    busy = true;
+    try {
+      const { data, error } = await db.from('address_forms')
+        .select('order_id, phone, created_at')
+        .order('created_at', { ascending: false })
+        .limit(1000);
+      if (error || !data) return;
+
+      const latest = {};
+      data.forEach(r => {
+        if (r.order_id && r.phone && !latest[r.order_id]) latest[r.order_id] = r.phone;
+      });
+
+      let changed = 0;
+      for (const o of orders.slice()) {
+        const p = latest[o.id];
+        if (!p) continue;
+        let dirty = false;
+        if (o.formPhone !== p) { o.formPhone = p; dirty = true; }
+        if (o.channel === 'messenger' && !o.customerPhone) { o.customerPhone = p; dirty = true; }
+        if (dirty) { await saveOrder(o); changed++; }
+      }
+      if (changed) renderOrders();
+    } finally { busy = false; }
+  }
+
+  const _lo = loadOrders;
+  loadOrders = async function () {
+    await _lo.apply(this, arguments);
+    setTimeout(syncPhones, 1500);
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncPhones();
+  });
+  setInterval(syncPhones, 60000);
+
+  // แสดงเบอร์ในรายการอโอเดอร์หลัก
+  const _r = renderOrders;
+  renderOrders = function () {
+    _r.apply(this, arguments);
+    document.querySelectorAll('#orderTableBody tr').forEach(row => {
+      const idEl = row.querySelector('.font-mono');
+      const cell = row.cells[1];
+      if (!idEl || !cell || cell.querySelector('.fp-badge')) return;
+      const o = orders.find(x => x.id === idEl.textContent.trim());
+      if (!o || !o.formPhone) return;
+      if (o.channel !== 'messenger' && o.formPhone === o.customerPhone) return;
+      const d = document.createElement('div');
+      d.className = 'fp-badge';
+      d.style.cssText = 'font-size:11px;color:#475569;margin-top:2px';
+      d.textContent = '📞 ' + o.formPhone;
+      cell.appendChild(d);
+    });
+  };
+
+  // แสดงเบอร์ในหน้า "ທີ່ຢູ່ຂົນສົ່ງ"
+  const list = document.getElementById('ad-list');
+  if (list) {
+    const deco = () => {
+      list.querySelectorAll('.ah-row').forEach(card => {
+        if (card.querySelector('.ad-phone')) return;
+        const b = card.querySelector('[data-edit]');
+        const o = b && orders.find(x => x.id === b.dataset.edit);
+        const p = o && (o.formPhone || (o.channel === 'messenger' ? o.customerPhone : ''));
+        if (!p) return;
+        const d = document.createElement('div');
+        d.className = 'ad-phone';
+        d.style.cssText = 'font-size:14px;font-weight:600;margin-bottom:6px';
+        d.textContent = '📞 ' + p;
+        card.children[0].after(d);
+      });
+    };
+    new MutationObserver(deco).observe(list, { childList: true });
+    deco();
+  }
+})();
+</script>
 
 </body>
 </html>
