@@ -5590,6 +5590,304 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   applyHomeCards();
 })();
 </script> 
-    
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script>
+// ===== สติกเกอร์ 76×130 แบบใหม่ (ปรับขนาดได้) =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const KEY = 'orderflow_label76';
+  const CARS = ['ຮຸ່ງອາລຸນ', 'ອານຸສິດ', 'ມີໄຊ'];
+  const S = 8; // พิกเซลต่อ มม. (203 dpi)
+  let st = { size: '76x130', w: 76, h: 130, phone: '' };
+  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  if (!st.phone) { try { st.phone = JSON.parse(localStorage.getItem('orderflow_print2') || '{}').phone || ''; } catch (e) {} }
+  let list = [];
+
+  const dims = () => st.size === 'custom'
+    ? [Math.min(120, Math.max(40, Number(st.w) || 76)), Math.min(200, Math.max(40, Number(st.h) || 130))]
+    : st.size.split('x').map(Number);
+  const dueOf = o => o.payStatus === 'paid' ? 0 : Math.max(0, calculateOrderSales(o) - (Number(o.deposit) || 0));
+  const carOf = o => o.courier || CARS.find(c => (o.address || '').includes(c)) || '';
+  const pieces = o => (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 0), 0);
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function addrOf(o, car) {
+    let a = (o.address || '').replace(/(ບໍລິສັດ)?(ຂົນສົ່ງ|ขนส่ง)\s*[:：]?\s*/g, '');
+    CARS.concat(car && !CARS.includes(car) ? [car] : []).forEach(c => {
+      a = a.replace(new RegExp('(ສົ່ງ\\s*)?' + esc(c), 'g'), '');
+    });
+    return a.split(/[\n,，]+/).map(s => s.trim()).filter(Boolean).join(', ');
+  }
+
+  function wrap(ctx, text, max) {
+    const out = [];
+    String(text).split('\n').forEach(p => {
+      const parts = window.Intl && Intl.Segmenter
+        ? [...new Intl.Segmenter('lo', { granularity: 'word' }).segment(p)].map(s => s.segment) : Array.from(p);
+      let line = '';
+      parts.forEach(w => {
+        const chunks = ctx.measureText(w).width > max ? Array.from(w) : [w];
+        chunks.forEach(c => {
+          if (line && ctx.measureText(line + c).width > max) { out.push(line); line = c.trimStart(); }
+          else line += c;
+        });
+      });
+      out.push(line);
+    });
+    return out;
+  }
+
+  function rrect(ctx, x, y, w, h, r, lw) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.lineWidth = lw; ctx.strokeStyle = '#000'; ctx.stroke();
+  }
+
+  function truck(ctx, x, y, s) {
+    ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(2, s * 0.07); ctx.lineJoin = 'round';
+    ctx.strokeRect(x, y + s * .12, s * .6, s * .5);
+    ctx.beginPath();
+    ctx.moveTo(x + s * .6, y + s * .28); ctx.lineTo(x + s * .82, y + s * .28);
+    ctx.lineTo(x + s, y + s * .48); ctx.lineTo(x + s, y + s * .62); ctx.lineTo(x + s * .6, y + s * .62);
+    ctx.stroke();
+    [.2, .8].forEach(a => {
+      ctx.beginPath(); ctx.arc(x + s * a, y + s * .72, s * .1, 0, 7);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    });
+  }
+
+  function drawQR(ctx, text, x, y, size) {
+    if (typeof qrcode === 'undefined') return;
+    const q = qrcode(0, 'M'); q.addData(String(text)); q.make();
+    const n = q.getModuleCount(), cell = Math.max(1, Math.floor(size / (n + 4)));
+    const off = Math.round((size - cell * n) / 2);
+    ctx.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(x + off + c * cell, y + off + r * cell, cell, cell);
+  }
+
+  function layout(o, ctx, c) {
+    const { W, H, u, k, m, iw } = c;
+    const F = (s, b) => (b ? '700 ' : '400 ') + (s * u * k) + "px 'Noto Sans Lao', sans-serif";
+    const fitSize = (text, s, maxW, b) => { let z = s; for (; z > 2; z -= 0.2) { ctx.font = F(z, b); if (ctx.measureText(text).width <= maxW) break; } return z; };
+    const blocks = [];
+
+    // 1) แถบดำ Wxter.shop
+    const h1 = 10.5 * u * k;
+    blocks.push({ h: h1, draw: y => {
+      ctx.fillStyle = '#000'; ctx.fillRect(m, y, iw, h1);
+      ctx.fillStyle = '#fff'; ctx.font = F(7.2, 1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('Wxter.shop', W / 2, y + h1 / 2);
+    } });
+
+    // 2) เบอร์ผู้ฝาก (ใหญ่) + วันที่
+    const sender = st.phone ? 'ຜູ້ຝາກ: ' + st.phone : '';
+    const date = o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-GB') : '';
+    const dateText = date ? 'ວັນທີ: ' + date : '';
+    let sz = 5.6;
+    if (sender) for (; sz > 3.6; sz -= 0.2) {
+      ctx.font = F(sz, 1); const a = ctx.measureText(sender).width;
+      ctx.font = F(3.6, 0); const b = ctx.measureText(dateText).width;
+      if (a + b + 2 * u <= iw) break;
+    }
+    const h2 = 7.5 * u * k;
+    blocks.push({ h: h2, draw: y => {
+      ctx.fillStyle = '#000'; ctx.textBaseline = 'middle';
+      if (sender) { ctx.font = F(sz, 1); ctx.textAlign = 'left'; ctx.fillText(sender, m, y + h2 / 2); }
+      ctx.font = F(3.6, 0); ctx.textAlign = sender ? 'right' : 'center';
+      ctx.fillText(dateText, sender ? W - m : W / 2, y + h2 / 2);
+    } });
+
+    // 3) กล่องขนส่ง (ชื่ออย่างเดียว + รถ)
+    const h3 = 15 * u * k, car = c.car || '(ເລືອກຂົນສົ່ງ)', iz = 9 * u * k, ig = 2.5 * u * k;
+    const z3 = fitSize(car, 8.5, iw - 8 * u * k - iz - ig, 1);
+    blocks.push({ h: h3, draw: y => {
+      rrect(ctx, m, y, iw, h3, 2.5 * u, .6 * u);
+      ctx.font = F(z3, 1); const tw = ctx.measureText(car).width;
+      const gx = (W - (tw + ig + iz)) / 2;
+      ctx.fillStyle = '#000'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(car, gx, y + h3 / 2);
+      truck(ctx, gx + tw + ig, y + h3 / 2 - iz / 2, iz);
+    } });
+
+    // 4) กล่องผู้รับ: ชื่อ เบอร์ ที่อยู่ ขนาดเท่ากัน
+    const pad = 3 * u * k, z4 = 5.6, lh = z4 * u * k * 1.4;
+    ctx.font = F(z4, 1);
+    const rl = [];
+    ['ຜູ້ຮັບ: ' + (o.customerName || '-'), c.phone ? 'ເບີໂທ: ' + c.phone : null, 'ທີ່ຢູ່: ' + (c.addr || '-')]
+      .filter(Boolean).forEach(t => wrap(ctx, t, iw - 2 * pad).forEach(l => rl.push(l)));
+    const h4 = 2 * pad + rl.length * lh;
+    blocks.push({ h: h4, draw: y => {
+      rrect(ctx, m, y, iw, h4, 2.5 * u, .6 * u);
+      ctx.fillStyle = '#000'; ctx.font = F(z4, 1); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      rl.forEach((l, i) => ctx.fillText(l, m + pad, y + pad + lh * i + lh / 2));
+    } });
+
+    const dash = () => ({ h: .8 * u * k, draw: y => {
+      ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(m, y + .4 * u * k); ctx.lineTo(W - m, y + .4 * u * k); ctx.stroke(); ctx.restore();
+    } });
+
+    // 5) รายการ
+    blocks.push(dash());
+    const il = [['ລາຍການ', 5.2, 1], ['• ສິນຄ້າ/ພັດສະດຸ: ' + c.items + ' ລາຍການ', 4.4, 0]];
+    if (c.note) { ctx.font = F(4.4, 0); wrap(ctx, '• ໝາຍເຫດ: ' + c.note, iw).forEach(l => il.push([l, 4.4, 0])); }
+    const h5 = il.reduce((s, x) => s + x[1] * u * k * 1.45, 0);
+    blocks.push({ h: h5, draw: y => {
+      ctx.fillStyle = '#000'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      il.forEach(x => { const l = x[1] * u * k * 1.45; ctx.font = F(x[1], x[2]); ctx.fillText(x[0], m, y + l / 2); y += l; });
+    } });
+    blocks.push(dash());
+
+    // 6) QR + COD + สถานะ + บาร์โค้ด
+    const qs = Math.min(30 * u * k, iw * .42), idH = 3.4 * u * k * 1.5, gap = 3 * u * k;
+    const rx = m + qs + gap, rw = W - m - rx;
+    const codText = c.cod > 0 ? 'COD: ₭ ' + fmt(c.cod) : 'COD: ₭ 0 / ຈ່າຍແລ້ວ';
+    const cz = fitSize(codText, 6, rw - 2 * u, 1);
+    const a1 = 5.5 * u * k, a2 = 8 * u * k, a3 = 5 * u * k, a4 = 9 * u * k;
+    const h6 = Math.max(qs + idH, a1 + a2 + a3 + a4 + idH);
+    blocks.push({ h: h6, draw: y => {
+      drawQR(ctx, o.id, m, y, qs);
+      ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = F(3.4, 0);
+      ctx.fillText(o.id, m + qs / 2, y + qs + idH / 2);
+      ctx.fillRect(rx, y, rw, a1);
+      ctx.fillStyle = '#fff'; ctx.font = F(fitSize('ເກັບເງິນປາຍທາງ', 3.8, rw - 2 * u, 1), 1);
+      ctx.fillText('ເກັບເງິນປາຍທາງ', rx + rw / 2, y + a1 / 2);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = .6 * u; ctx.strokeRect(rx, y + a1, rw, a2);
+      ctx.fillStyle = '#000'; ctx.font = F(cz, 1); ctx.fillText(codText, rx + rw / 2, y + a1 + a2 / 2);
+      ctx.font = F(4.2, 1); ctx.fillText('ສະຖານະ: ພ້ອມສົ່ງ', rx + rw / 2, y + a1 + a2 + a3 / 2);
+      try {
+        const bc = document.createElement('canvas');
+        JsBarcode(bc, o.id, { format: 'CODE128', displayValue: false, margin: 0, height: 60, width: 2 });
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bc, rx, y + a1 + a2 + a3, rw, a4);
+      } catch (e) {}
+      ctx.font = F(3.4, 0); ctx.fillText(o.id, rx + rw / 2, y + a1 + a2 + a3 + a4 + idH / 2);
+    } });
+
+    // 7) ขอบใจ
+    const h7 = 6 * u * k;
+    blocks.push({ h: h7, draw: y => {
+      ctx.fillStyle = '#000'; ctx.font = F(4.2, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ຂອບໃຈທີ່ອຸດໜູນຮ້ານ', W / 2, y + h7 / 2);
+    } });
+
+    const sum = blocks.reduce((s, b) => s + b.h, 0);
+    const g = (H - 2 * m - sum) / (blocks.length - 1);
+    return { fit: g >= 1.2 * u, draw: () => { let y = m; blocks.forEach(b => { b.draw(y); y += b.h + Math.max(0, g); }); } };
+  }
+
+  function render(o) {
+    const [w, h] = dims(), W = w * S, H = h * S, u = W / 100;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const car = carOf(o);
+    const c = { W, H, u, m: 3.5 * u, iw: W - 7 * u, car, phone: o.customerPhone || o.formPhone || '',
+      cod: o.cod ? dueOf(o) : 0, items: pieces(o), addr: addrOf(o, car),
+      note: (o.notes || '').trim() || (car ? 'ຝາກ ' + car : '') };
+    let plan;
+    for (let k = 1.3; k >= 0.45; k -= 0.05) { c.k = k; plan = layout(o, ctx, c); if (plan.fit) break; }
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    plan.draw();
+    return cv;
+  }
+
+  // ---------- หน้าต่างพิมพ์ ----------
+  document.head.insertAdjacentHTML('beforeend', `<style>
+#skDlg{display:none;position:fixed;inset:0;z-index:99;background:#f4f7ff;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(24px + env(safe-area-inset-bottom,0px));font-family:'Noto Sans Lao',sans-serif;color:#1b2142}
+#skDlg>div{max-width:420px;margin:0 auto}
+#skDlg select,#skDlg input{width:100%;box-sizing:border-box;border:1px solid #dbe5ff;border-radius:10px;padding:9px;font-size:16px;background:#fff;margin:2px 0 8px}
+#skDlg button{width:100%;border:0;border-radius:12px;padding:12px;margin-top:8px;font:600 15px 'Noto Sans Lao',sans-serif;background:#2563eb;color:#fff}
+#skView img{display:block;max-width:100%;margin:10px auto;border:1px solid #cbd5e1;background:#fff}
+</style>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="skDlg"><div>
+    <b>ພິມສະຕິກເກີ</b>
+    ຂະໜາດສະຕິກເກີ
+    <select id="skSize"><option value="76x130">76×130 ມມ</option><option value="100x150">100×150 ມມ</option><option value="58x100">58×100 ມມ</option><option value="custom">ກຳນົດເອງ</option></select>
+    <div id="skCust">ກວ້າງ (ມມ)<input id="skW" type="number">ສູງ (ມມ)<input id="skH" type="number"></div>
+    ຂົນສົ່ງ
+    <select id="skCar"><option value="">— ເລືອກຂົນສົ່ງ —</option>${CARS.map(c => '<option>' + c + '</option>').join('')}</select>
+    ເບີຜູ້ຝາກ<input id="skPhone" type="tel" placeholder="020 XXXX XXXX">
+    <div id="skView"></div>
+    <button id="skShare">ບັນທຶກ / ແຊຣ໌ຮູບ</button>
+    <button id="skPrint">ປິ້ນ</button>
+    <button id="skClose" style="background:#e8efff;color:#2563eb">ປິດ</button>
+  </div></div>`);
+
+  function draw() {
+    $('skCust').style.display = st.size === 'custom' ? 'block' : 'none';
+    $('skView').innerHTML = list.map(o => `<img src="${render(o).toDataURL()}" style="width:${dims()[0] * 4}px">`).join('');
+  }
+
+  async function show(l) {
+    if (!l.length) { showToast('ເລືອກອໍເດີກ່ອນ'); return; }
+    list = l;
+    $('skSize').value = st.size; $('skW').value = st.w; $('skH').value = st.h; $('skPhone').value = st.phone;
+    $('skCar').value = l.every(o => carOf(o) === carOf(l[0])) ? carOf(l[0]) : '';
+    $('skDlg').style.display = 'block';
+    try { await Promise.all([document.fonts.load("400 20px 'Noto Sans Lao'", 'ກ'), document.fonts.load("700 20px 'Noto Sans Lao'", 'ກ')]); } catch (e) {}
+    draw();
+  }
+
+  $('skDlg').addEventListener('change', e => {
+    if (e.target.id === 'skCar') return;
+    st = { size: $('skSize').value, w: $('skW').value, h: $('skH').value, phone: $('skPhone').value.trim() };
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (err) {}
+    draw();
+  });
+  $('skCar').addEventListener('change', async () => {
+    const c = $('skCar').value;
+    list.forEach(o => { o.courier = c; });
+    draw();
+    for (const o of list) await saveOrder(o);
+  });
+  $('skClose').onclick = () => { $('skDlg').style.display = 'none'; };
+
+  $('skShare').onclick = async () => {
+    const files = [...$('skView').querySelectorAll('img')].map((im, i) => {
+      const bin = atob(im.src.split(',')[1]);
+      return new File([Uint8Array.from(bin, ch => ch.charCodeAt(0))], 'label-' + list[i].id + '.png', { type: 'image/png' });
+    });
+    if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); } catch (e) {} }
+    else showToast('ກົດຄ້າງໃສ່ຮູບ ແລ້ວບັນທຶກ');
+  };
+
+  $('skPrint').onclick = async () => {
+    const imgs = [...$('skView').querySelectorAll('img')], [w, h] = dims();
+    $('prPage').textContent = `@page{size:${w}mm ${h}mm;margin:0}@media print{#prArea{width:${w}mm}}`;
+    $('prArea').innerHTML = imgs.map(i => `<div class="pg"><img src="${i.src}"></div>`).join('');
+    await Promise.all([...$('prArea').querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    window.print();
+  };
+
+  // ดักปุ่มพิมพ์เดิมทั้งหมด (ปุ่มในรายการ, ในหน้าแก้ไข, พิมพ์หลายอออเดอร์) ให้มาใช้แบบใหม่
+  window.addEventListener('click', e => {
+    const bulk = e.target.closest('#bp-go');
+    const row = e.target.closest('.pr-btn');
+    const b = e.target.closest('#orderModal button');
+    const modal = b && b.querySelector('.fa-print');
+    if (!bulk && !row && !modal) return;
+    e.preventDefault(); e.stopPropagation();
+    let ids = [];
+    if (bulk) ids = [...document.querySelectorAll('#bp-list [data-id]')]
+      .filter(r => r.firstElementChild.firstElementChild.textContent.trim() === '✓').map(r => r.dataset.id);
+    else if (row) ids = [row.closest('tr').querySelector('.font-mono').textContent.trim()];
+    else {
+      const o = orders.find(x => x.id === currentEditingOrderId);
+      if (!o) return;
+      o.customerName = $('editCustomerName').value;
+      o.customerPhone = $('editCustomerPhone').value;
+      o.address = $('editCustomerAddress').value;
+      ids = [o.id];
+    }
+    show(orders.filter(o => ids.includes(o.id)));
+  }, true);
+})();
+</script>
+   
 </body>
 </html>
