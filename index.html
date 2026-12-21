@@ -4753,6 +4753,196 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   grid.insertBefore(t, grid.firstChild);
 })();
 </script>
+<style>
+.of-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.of-search-wrap input {
+  padding-right: 46px !important;
+}
+.of-qr-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: #e8efff;
+  color: #2563eb;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 16px;
+}
+.of-qr-btn:active {
+  transform: translateY(-50%) scale(0.95);
+}
+</style>
 
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+
+  function openScanner() {
+    const sc = $('sc');
+    if (!sc) {
+      if (typeof showToast === 'function') showToast('ຍັງບໍ່ພົບໜ້າສະແກນ');
+      return;
+    }
+    sc.style.display = 'block';
+    if ($('scCam')) $('scCam').style.display = 'block';
+    if ($('scRes')) $('scRes').style.display = 'none';
+    if ($('scAgain')) {
+      $('scAgain').click();
+    } else if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+        .then(stream => {
+          const v = $('scV');
+          if (v) { v.srcObject = stream; v.play().catch(() => {}); }
+        })
+        .catch(() => {});
+    }
+  }
+
+  function attachScanBtn(inputEl) {
+    if (!inputEl || inputEl.dataset.ofQrAttached) return;
+    inputEl.dataset.ofQrAttached = '1';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'of-search-wrap';
+    if (inputEl.parentElement && inputEl.parentElement.classList.contains('relative')) {
+      inputEl.parentElement.classList.remove('relative');
+    }
+    inputEl.parentNode.insertBefore(wrap, inputEl);
+    wrap.appendChild(inputEl);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'of-qr-btn';
+    btn.title = 'ສະແກນ QR ອໍເດີ';
+    btn.setAttribute('aria-label', 'ສະແກນ QR ອໍເດີ');
+    btn.innerHTML = '<i class="fa-solid fa-qrcode"></i>';
+    btn.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      openScanner();
+    };
+    wrap.appendChild(btn);
+  }
+
+  function matchOrderQuery(order, query) {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) return true;
+    const digits = q.replace(/\D/g, '');
+
+    const basicMatch =
+      (order.id || '').toLowerCase().includes(q) ||
+      (order.customerName || '').toLowerCase().includes(q) ||
+      (order.messengerName || '').toLowerCase().includes(q) ||
+      (order.address || '').toLowerCase().includes(q) ||
+      (order.notes || '').toLowerCase().includes(q) ||
+      (digits.length >= 3 && (
+        (order.customerPhone || '').replace(/\D/g, '').includes(digits) ||
+        (order.formPhone || '').replace(/\D/g, '').includes(digits)
+      ));
+
+    if (basicMatch) return true;
+
+    const items = Array.isArray(order.items) ? order.items : [];
+    return items.some(it =>
+      (it.name || '').toLowerCase().includes(q) ||
+      (it.variant || '').toLowerCase().includes(q)
+    );
+  }
+
+  function matchedItemSummary(order, query) {
+    const q = (query || '').trim().toLowerCase();
+    const items = Array.isArray(order.items) ? order.items : [];
+    if (!q) return '';
+    const hits = items
+      .filter(it =>
+        (it.name || '').toLowerCase().includes(q) ||
+        (it.variant || '').toLowerCase().includes(q)
+      )
+      .map(it => `${it.name || ''}${it.variant ? ' (' + it.variant + ')' : ''} x${Number(it.quantity) || 1}`);
+    return hits.length ? ' · ສິນຄ້າ: ' + hits.join(', ') : '';
+  }
+
+  // 1) ผูกปุ่มสแกนเข้ากับช่องค้นหาหน้าแรกและหน้ารายการตาราง
+  const hmInput = $('hm-q');
+  const tblInput = $('searchInput');
+  if (hmInput) {
+    hmInput.placeholder = 'ຄົ້ນຫາຊື່, ເບີໂທ, ເລກບິນ ຫຼື ຊື່ສິນຄ້າ...';
+    attachScanBtn(hmInput);
+  }
+  if (tblInput) {
+    tblInput.placeholder = 'ຄົ້ນຫາຊື່, ເບີໂທ, ເລກບິນ, ສິນຄ້າ...';
+    attachScanBtn(tblInput);
+  }
+
+  // 2) เพิ่มการค้นหาชื่อสินค้าในผลลัพธ์หน้าแรก (#hm-res)
+  const hmRes = $('hm-res');
+  if (hmInput && hmRes) {
+    const ST = {
+      Sourcing: 'ກຳລັງສັ່ງຊື້',
+      Shipping: 'ຂົນສົ່ງ',
+      Arrived: 'ມາຮອດແລ້ວ',
+      Delivered: 'ຈັດສົ່ງແລ້ວ',
+      Completed: 'ສຳເລັດ',
+      Cancelled: 'ຍົກເລີກ'
+    };
+
+    const renderHomeSearch = () => {
+      const v = hmInput.value.trim().toLowerCase();
+      const grid = document.querySelector('#ah-home .ah-grid');
+      const bk = $('hm-bk');
+      if (!v) {
+        hmRes.style.display = 'none';
+        if (grid) grid.style.display = '';
+        return;
+      }
+      const list = (orders || []).filter(o => matchOrderQuery(o, v)).slice(0, 30);
+      if (grid) grid.style.display = 'none';
+      if (bk) bk.style.display = 'none';
+      hmRes.style.display = 'block';
+      hmRes.innerHTML = list.length ? list.map(o => {
+        const hitText = matchedItemSummary(o, v);
+        return `
+          <div class="ah-row" data-id="${escapeHtml(o.id)}" style="cursor:pointer">
+            <div style="min-width:0">
+              <div style="font-weight:600">${escapeHtml(o.customerName || 'ບໍ່ລະບຸຊື່')}</div>
+              <div class="ah-muted">${escapeHtml(o.id)}${o.customerPhone ? ' · ' + escapeHtml(o.customerPhone) : ''}${escapeHtml(hitText)}</div>
+            </div>
+            <span style="font-size:12px;color:var(--of-a,#2563eb);background:var(--of-soft,#e8efff);border-radius:8px;padding:3px 8px;white-space:nowrap">${ST[o.status] || ST.Sourcing}</span>
+          </div>`;
+      }).join('') : '<div class="ah-empty">ບໍ່ພົບອໍເດີ ຫຼື ສິນຄ້າ</div>';
+    };
+
+    hmInput.addEventListener('input', renderHomeSearch, true);
+  }
+
+  // 3) เพิ่มการค้นหาชื่อสินค้าในตารางออเดอร์หลัก (กรองแถวที่ render แล้วให้ตรงกับ items ด้วย)
+  if (tblInput && typeof renderOrders === 'function') {
+    const _renderOrders = renderOrders;
+    renderOrders = function () {
+      _renderOrders.apply(this, arguments);
+      const q = (tblInput.value || '').trim().toLowerCase();
+      if (!q) return;
+      document.querySelectorAll('#orderTableBody tr').forEach(row => {
+        const idEl = row.querySelector('.font-mono');
+        if (!idEl) return;
+        const order = (orders || []).find(o => o.id === idEl.textContent.trim());
+        if (!order) return;
+        row.style.display = matchOrderQuery(order, q) ? '' : 'none';
+      });
+    };
+  }
+})();
+</script>
 </body>
 </html>
