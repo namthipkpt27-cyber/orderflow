@@ -5786,7 +5786,7 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     const car = carOf(o);
-    const c = { W, H, u, m: 3.5 * u, iw: W - 7 * u, car, phone: o.customerPhone || o.formPhone || '',
+    const c = { W, H, u, m: 3.5 * u, iw: W - 7 * u, car, phone: window.ofPhone(o),
       cod: o.cod ? dueOf(o) : 0, items: pieces(o), addr: addrOf(o, car),
       note: (o.notes || '').trim() || (car ? 'ຝາກ ' + car : '') };
     let plan;
