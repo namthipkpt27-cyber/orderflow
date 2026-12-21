@@ -5888,6 +5888,63 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   }, true);
 })();
 </script>
-   
+  <script>
+// ===== ແຍກເບີຜູ້ຮັບ ອອກຈາກເບີ WhatsApp =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const last8 = v => String(v || '').replace(/\D/g, '').slice(-8);
+
+  function isSender(v) {
+    let s = '';
+    try { s = JSON.parse(localStorage.getItem('orderflow_label76') || '{}').phone || ''; } catch (e) {}
+    return last8(v) === '78624949' || (!!s && last8(v) === last8(s));
+  }
+  const valid = v => !!last8(v) && !/[a-zA-Z@]/.test(v) && !isSender(v);
+
+  // ລຳດັບ: ເບີທີ່ແກ້ເອງ > ເບີໃນຟອມລູກຄ້າ > ເບີ WhatsApp
+  function pick(o) {
+    const v = [o.recipientPhone, o.formPhone, o.customerPhone].find(valid) || '';
+    return v.replace(/^\+?85620/, '020');
+  }
+  window.ofPhone = o => pick(o) || '______________';
+
+  function ensureField() {
+    if ($('editRecipientPhone')) return;
+    const d = document.createElement('div');
+    d.innerHTML = '<label class="block font-semibold text-slate-600 mb-1">ເບີຜູ້ຮັບ (ໃສ່ໃນໃບຝາກ)</label><input type="tel" id="editRecipientPhone" class="w-full px-3 py-2 border border-slate-200 rounded-xl">';
+    $('editCustomerPhone').parentElement.after(d);
+    $('editRecipientPhone').oninput = e => {
+      const o = orders.find(x => x.id === currentEditingOrderId);
+      if (!o) return;
+      o.recipientPhone = e.target.value.trim();
+      handleAutoSave();
+    };
+  }
+
+  const _open = openEditModal;
+  openEditModal = function () {
+    _open.apply(this, arguments);
+    ensureField();
+    const o = orders.find(x => x.id === currentEditingOrderId);
+    if (!o) return;
+    const f = $('editRecipientPhone');
+    f.value = o.recipientPhone || o.formPhone || '';
+    f.placeholder = pick(o) || '⚠ ຍັງບໍ່ມີເບີຜູ້ຮັບ';
+  };
+
+  // ປຸ່ມ "ຄັດລອກ" ໃນໜ້າທີ່ຢູ່ຂົນສົ່ງ ໃຊ້ເບີຜູ້ຮັບຄືກັນ
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#ah-addr [data-copy]');
+    if (!b) return;
+    e.stopPropagation();
+    const o = orders.find(x => x.id === b.dataset.copy);
+    if (!o) return;
+    const t = [o.customerName, pick(o), o.address].filter(Boolean).join('\n');
+    try { await navigator.clipboard.writeText(t); showToast('ຄັດລອກທີ່ຢູ່ແລ້ວ'); }
+    catch (err) { window.prompt('ຄັດລອກຂໍ້ຄວາມນີ້:', t); }
+  }, true);
+})();
+</script>
+ 
 </body>
 </html>
