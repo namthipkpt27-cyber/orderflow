@@ -4380,6 +4380,176 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   }
 })();
 </script>
+<style>#bp-opt{display:none!important}
+#np{display:none;position:fixed;inset:0;z-index:97;background:#f4f7ff;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(24px + env(safe-area-inset-bottom,0px));font-family:'Noto Sans Lao',sans-serif;color:#1b2142}
+#np>div{max-width:420px;margin:0 auto}
+#np select,#np input:not([type=checkbox]){width:100%;box-sizing:border-box;border:1px solid #dbe5ff;border-radius:10px;padding:9px;font-size:16px;background:#fff;margin:2px 0 8px}
+#np button{width:100%;border:0;border-radius:12px;padding:12px;margin-top:8px;font:600 15px 'Noto Sans Lao',sans-serif;background:#2563eb;color:#fff}
+#npView img{display:block;max-width:100%;margin:10px auto;border:1px solid #cbd5e1;background:#fff}
+#prArea img{display:block;width:100%}</style>
+<script>
+// ===== ປິ້ນແບບໃໝ່: ປັບຂະໜາດໄດ້ 40-80 ມມ + ເບີຜູ້ຝາກ =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const KEY = 'orderflow_print2';
+  let o2 = { size: '40x50', w: 40, h: 50, phone: '' };
+  try { Object.assign(o2, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  let list = [];
+  document.body.insertAdjacentHTML('beforeend', `<div id="np"><div>
+    <b>ປິ້ນໃບຝາກ</b>
+    <select id="npSize"><option value="40x50">40×50 ມມ</option><option value="40x30">40×30 ມມ</option><option value="50x30">50×30 ມມ</option><option value="58x0">ມ້ວນ 58 ມມ</option><option value="80x0">ມ້ວນ 80 ມມ</option><option value="custom">ກຳນົດເອງ</option></select>
+    <div id="npCustom">ກວ້າງ (40–80 ມມ)<input id="npW" type="number">ສູງ ມມ (0 = ມ້ວນຍາວຕໍ່ເນື່ອງ)<input id="npH" type="number"></div>
+    ຂົນສົ່ງ<select id="npCar"><option value="">— ເລືອກຂົນສົ່ງ —</option><option>ຮຸ່ງອາລຸນ</option><option>ອານຸສິດ</option><option>ມີໄຊ</option></select>
+    ເບີຜູ້ຝາກ<input id="npPhone" type="tel" placeholder="020 XXXX XXXX">
+    <div id="npView"></div>
+    <button id="npShare">ບັນທຶກ / ແຊຣ໌ຮູບ</button>
+    <button id="npPrint">ປິ້ນ</button>
+    <button id="npClose" style="background:#e8efff;color:#2563eb">ປິດ</button>
+  </div></div>`);
+
+  const dims = () => o2.size === 'custom'
+    ? [Math.min(80, Math.max(40, Number(o2.w) || 40)), Math.max(0, Number(o2.h) || 0)]
+    : o2.size.split('x').map(Number);
+
+  function wrap(ctx, text, max) {
+    const out = [];
+    String(text).split('\n').forEach(p => {
+      const parts = window.Intl && Intl.Segmenter
+        ? [...new Intl.Segmenter('lo', { granularity: 'word' }).segment(p)].map(s => s.segment) : Array.from(p);
+      let line = '';
+      parts.forEach(w => {
+        const chunks = ctx.measureText(w).width > max ? Array.from(w) : [w];
+        chunks.forEach(c => {
+          if (line && ctx.measureText(line + c).width > max) { out.push(line); line = c.trimStart(); }
+          else line += c;
+        });
+      });
+      out.push(line);
+    });
+    return out;
+  }
+
+  // ແຕ່ລະແຖວ: [ຂໍ້ຄວາມ, ຂະໜາດ, ໜາ, ກາງ]
+  function rows(o) {
+    const sales = calculateOrderSales(o);
+    const paid = o.payStatus === 'paid';
+    const due = paid ? 0 : Math.max(0, sales - (Number(o.deposit) || 0));
+    const phone = o.customerPhone || o.formPhone || '';
+    const r = [['Wxter.shop', 4, 1, 1]];
+    if (o2.phone) r.push(['ເບີຜູ້ຝາກ: ' + o2.phone, 2.7, 0, 1]);
+    if (o.courier && !(o.address || '').includes(o.courier)) r.push('line', [o.courier, 3.6, 1, 1]);
+    r.push('line', ['ຜູ້ຮັບ: ' + (o.customerName || '-'), 3.6, 1]);
+    if (phone) r.push(['ເບີ: ' + phone, 3.2, 1]);
+    const addr = (o.address || '').replace(/(ບໍລິສັດ)?(ຂົນສົ່ງ|ขนส่ง)\s*[:：]?\s*/g, '').replace(/\s*[,，]\s*/g, '\n').replace(/\s*(ເມືອງ|ແຂວງ)/g, '\n$1').replace(/\n\s*\n+/g, '\n').trim();
+    r.push([addr || '(ຍັງບໍ່ມີທີ່ຢູ່)', 2.8]);
+    const n = (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 0), 0);
+    r.push('line', ['#' + o.id + ' · ' + n + ' ຊິ້ນ', 2.5]);
+    if (o.cod && due > 0) r.push(['COD ₭ ' + fmt(due), 3.6, 1, 1]);
+    return r;
+  }
+
+  // ແຕ້ມເປັນຮູບ 8 ຈຸດ/ມມ. ຖ້າລົ້ນສະຕິກເກີ ຈະຫຍໍ້ຕົວໜັງສືລົງເອງ
+  function render(o) {
+    const [w, h] = dims(), S = 8, pad = 2 * S, W = w * S;
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    let k = 1, plan, y;
+    for (;;) {
+      y = pad; plan = [];
+      rows(o).forEach(r => {
+        if (r === 'line') { plan.push(['line', y + 4]); y += 10; return; }
+        const [t, size, bold, center] = r, px = size * S * k;
+        const font = (bold ? '700 ' : '400 ') + px + "px 'Noto Sans Lao', sans-serif";
+        ctx.font = font;
+        wrap(ctx, t, W - pad * 2).forEach(s => { plan.push(['t', y + px * 1.1, s, font, center]); y += px * 1.45; });
+      });
+      if (!h || y + pad <= h * S || k < 0.4) break;
+      k -= 0.05;
+    }
+    cv.width = W;
+    cv.height = h ? h * S : Math.ceil(y + pad);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, cv.height);
+    ctx.fillStyle = '#000';
+    plan.forEach(p => {
+      if (p[0] === 'line') ctx.fillRect(pad, p[1], W - pad * 2, 2);
+      else { ctx.font = p[3]; ctx.textAlign = p[4] ? 'center' : 'left'; ctx.fillText(p[2], p[4] ? W / 2 : pad, p[1]); }
+    });
+    return cv;
+  }
+
+  function draw() {
+    $('npCustom').style.display = o2.size === 'custom' ? 'block' : 'none';
+    $('npView').innerHTML = list.map(o => `<img src="${render(o).toDataURL()}" style="width:${dims()[0] * 4}px">`).join('');
+  }
+
+  async function show(l) {
+    if (!l.length) { showToast('ເລືອກອໍເດີກ່ອນ'); return; }
+    list = l;
+    $('npSize').value = o2.size;
+    $('npW').value = o2.w; $('npH').value = o2.h;
+    $('npCar').value = l.every(o => o.courier === l[0].courier) ? (l[0].courier || '') : '';
+    $('npPhone').value = o2.phone;
+    $('np').style.display = 'block';
+    try { await Promise.all([document.fonts.load("400 20px 'Noto Sans Lao'", 'ກ'), document.fonts.load("700 20px 'Noto Sans Lao'", 'ກ')]); } catch (e) {}
+    draw();
+  }
+
+  $('np').addEventListener('change', () => {
+    o2 = { size: $('npSize').value, w: $('npW').value, h: $('npH').value, phone: $('npPhone').value.trim() };
+    try { localStorage.setItem(KEY, JSON.stringify(o2)); } catch (e) {}
+    draw();
+  });
+  $('npCar').addEventListener('change', async () => {
+    const c = $('npCar').value;
+    list.forEach(o => { o.courier = c; });
+    draw();
+    for (const o of list) await saveOrder(o);
+  });
+  $('npClose').onclick = () => { $('np').style.display = 'none'; };
+
+  $('npShare').onclick = async () => {
+    const files = [...$('npView').querySelectorAll('img')].map((im, i) => {
+      const bin = atob(im.src.split(',')[1]);
+      return new File([Uint8Array.from(bin, c => c.charCodeAt(0))], 'label-' + list[i].id + '.png', { type: 'image/png' });
+    });
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files }); } catch (e) {}
+    } else showToast('ກົດຄ້າງໃສ່ຮູບ ແລ້ວບັນທຶກ');
+  };
+
+  $('npPrint').onclick = async () => {
+    const imgs = [...$('npView').querySelectorAll('img')];
+    const [w, h] = dims();
+    const high = h || Math.ceil(Math.max(...imgs.map(i => i.naturalHeight)) / 8);
+    $('prPage').textContent = `@page{size:${w}mm ${high}mm;margin:0}@media print{#prArea{width:${w}mm}}`;
+    $('prArea').innerHTML = imgs.map(i => `<div class="pg"><img src="${i.src}"></div>`).join('');
+    await Promise.all([...$('prArea').querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    window.print();
+  };
+
+  // ໃຫ້ປຸ່ມປິ້ນເກົ່າທັງໝົດ ເປີດໜ້າໃໝ່ນີ້
+  document.addEventListener('click', e => {
+    const bulk = e.target.closest('#bp-go');
+    const row = e.target.closest('.pr-btn');
+    const b = e.target.closest('#orderModal button');
+    const modal = b && b.querySelector('.fa-print');
+    if (!bulk && !row && !modal) return;
+    e.preventDefault(); e.stopPropagation();
+    let ids = [];
+    if (bulk) ids = [...document.querySelectorAll('#bp-list [data-id]')]
+      .filter(r => r.firstElementChild.firstElementChild.textContent.trim() === '✓').map(r => r.dataset.id);
+    else if (row) ids = [row.closest('tr').querySelector('.font-mono').textContent.trim()];
+    else {
+      const o = orders.find(x => x.id === currentEditingOrderId);
+      if (!o) return;
+      o.customerName = $('editCustomerName').value;
+      o.customerPhone = $('editCustomerPhone').value;
+      o.address = $('editCustomerAddress').value;
+      ids = [o.id];
+    }
+    show(orders.filter(o => ids.includes(o.id)));
+  }, true);
+})();
+</script>
 
 </body>
 </html>
