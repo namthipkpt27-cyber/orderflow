@@ -5945,6 +5945,51 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   }, true);
 })();
 </script>
- 
+ <script>
+// ===== ແກ້: ຄົ້ນຫາຊື່ສິນຄ້າ + ປຸ່ມສະແກນໃນຊ່ອງຄົ້ນຫາ =====
+(function () {
+  const ST = { Sourcing: 'ກຳລັງສັ່ງຊື້', Shipping: 'ຂົນສົ່ງ', Arrived: 'ມາຮອດແລ້ວ', Delivered: 'ຈັດສົ່ງແລ້ວ', Completed: 'ສຳເລັດ', Cancelled: 'ຍົກເລີກ' };
+
+  // 1) ປຸ່ມສະແກນ: ໃຫ້ເປີດຕົວສະແກນຕົວຈິງ
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.of-qr-btn')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const tile = [...document.querySelectorAll('#appHome .ah-tile')].find(t => t.querySelector('.fa-qrcode'));
+    if (tile) tile.click();
+  }, true);
+
+  const itemText = i => (i.name || '') + (i.variant ? ' (' + i.variant + ')' : '');
+
+  function match(o, v) {
+    const text = [o.id, o.customerName, o.messengerName, o.address, o.notes, ...(o.items || []).map(itemText)].join('\n').toLowerCase();
+    const dg = v.replace(/\D/g, '');
+    return text.includes(v) || (dg.length >= 3 &&
+      [o.customerPhone, o.formPhone, o.recipientPhone].some(p => String(p || '').replace(/\D/g, '').includes(dg)));
+  }
+
+  // 2) ຄົ້ນຫາໜ້າຫຼັກ: ເຮັດວຽກຫຼັງໂຄ້ດເກົ່າ ຈຶ່ງບໍ່ຖືກຂຽນທັບ
+  document.addEventListener('input', function (e) {
+    if (e.target.id !== 'hm-q') return;
+    const v = e.target.value.trim().toLowerCase();
+    if (!v) return;
+    const res = document.getElementById('hm-res');
+    const list = orders.filter(o => match(o, v)).slice(0, 50);
+    res.innerHTML = list.length ? list.map(o => {
+      const hits = (o.items || []).filter(i => itemText(i).toLowerCase().includes(v))
+        .map(i => itemText(i) + ' x' + (Number(i.quantity) || 0)).join(', ');
+      return `<div class="ah-row" data-id="${escapeHtml(o.id)}" style="cursor:pointer">
+        <div style="min-width:0">
+          <div style="font-weight:600">${escapeHtml(o.customerName || 'ບໍ່ລະບຸຊື່')}</div>
+          <div class="ah-muted">${escapeHtml(o.id)}${o.customerPhone ? ' · ' + escapeHtml(o.customerPhone) : ''}</div>
+          ${hits ? `<div style="font-size:13px;color:#2563eb">${escapeHtml(hits)}</div>` : ''}
+        </div>
+        <span style="font-size:12px;white-space:nowrap">${ST[o.status] || ST.Sourcing}</span>
+      </div>`;
+    }).join('') : '<div class="ah-empty">ບໍ່ພົບອໍເດີ ຫຼື ສິນຄ້າ</div>';
+  });
+})();
+</script>
+
 </body>
 </html>
