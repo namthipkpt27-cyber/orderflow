@@ -6155,6 +6155,109 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   };
 })();
 </script>
+<script>
+// ===== ກັນທີ່ຢູ່ຫາຍ + ກູ້ຄືນ + ອັບເດດຂໍ້ມູນລະຫວ່າງເຄື່ອງ =====
+(function () {
+  const saving = new Set(), failed = new Set(), savedAt = {};
+  let creating = false, busy = false;
+  const empty = a => !String(a || '').trim();
+
+  const _create = createNewOrder;
+  createNewOrder = function () {
+    creating = true;
+    try { _create.apply(this, arguments); } finally { creating = false; }
+  };
+
+  async function lostAddress(id) {
+    const a = await db.from('lao_orders').select('data').eq('id', id).maybeSingle();
+    if (a.data && !empty(a.data.data.address)) return a.data.data.address;
+    const b = await db.from('address_forms').select('address').eq('order_id', id)
+      .order('created_at', { ascending: false }).limit(1);
+    return (b.data && b.data[0] && b.data[0].address) || '';
+  }
+
+  const _save = saveOrder;
+  saveOrder = async function (order) {
+    if (creating) return _save(order);
+    saving.add(order.id);
+    try {
+      const box = document.getElementById('editCustomerAddress');
+      if (empty(order.address) && document.activeElement !== box) {
+        try {
+          const a = await lostAddress(order.id);
+          if (a) {
+            order.address = a;
+            if (currentEditingOrderId === order.id) box.value = a;
+          }
+        } catch (e) { console.error(e); }
+      }
+      const ok = await _save(order);
+      if (ok) failed.delete(order.id); else failed.add(order.id);
+      return ok;
+    } finally { saving.delete(order.id); savedAt[order.id] = Date.now(); }
+  };
+
+  async function refresh() {
+    if (busy || !db || !currentUser || !window.__ordersLoaded) return;
+    busy = true;
+    window.__ordersLoaded = false;
+    const start = Date.now();
+    const skip = id => id === currentEditingOrderId || saving.has(id) ||
+      failed.has(id) || savedAt[id] >= start;
+    try {
+      const remote = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db.from('lao_orders').select('data')
+          .order('created_at', { ascending: false }).order('id')
+          .range(from, from + 999);
+        if (error) return;
+        remote.push(...data.map(r => r.data));
+        if (data.length < 1000) break;
+      }
+      const list = remote.filter(r => !String(r.id).startsWith('__'));
+      const ids = new Set(list.map(r => r.id));
+      orders = orders.filter(o => ids.has(o.id) || skip(o.id));
+      list.forEach(r => {
+        const o = orders.find(x => x.id === r.id);
+        if (!o) { if (!skip(r.id)) orders.unshift(r); return; }
+        if (skip(r.id)) return;
+        Object.keys(o).forEach(k => delete o[k]);
+        Object.assign(o, r);
+      });
+    } finally {
+      window.__ordersLoaded = true;
+      busy = false;
+    }
+
+    // ກູ້ທີ່ຢູ່ທີ່ຫາຍ ຈາກຟອມຂອງລູກຄ້າ
+    const { data } = await db.from('address_forms').select('order_id, address')
+      .order('created_at', { ascending: false }).limit(1000);
+    const latest = {};
+    (data || []).forEach(r => {
+      if (!latest[r.order_id] && !empty(r.address)) latest[r.order_id] = r.address;
+    });
+    let n = 0;
+    for (const o of orders.slice()) {
+      if (!empty(o.address) || !latest[o.id] || o.id === currentEditingOrderId) continue;
+      o.address = latest[o.id];
+      if (await saveOrder(o)) n++;
+    }
+    renderOrders();
+    if (n) showToast('ກູ້ທີ່ຢູ່ຄືນແລ້ວ ' + n + ' ອໍເດີ');
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh();
+  }, true);
+  setInterval(() => { if (!document.hidden) refresh(); }, 120000);
+  const _load = loadOrders;
+  loadOrders = async function () {
+    await _load.apply(this, arguments);
+    setTimeout(refresh, 3000);
+  };
+  setTimeout(refresh, 5000);
+})();
+</script>
 
 </body>
 </html>
