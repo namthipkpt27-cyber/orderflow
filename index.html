@@ -6145,6 +6145,16 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   window.ahShow = function (n) { _s.apply(this, arguments); if (n === 'summary') draw(); };
 })();
 </script>
+<script>
+// ซ่อนวันที่บนใบฝาก
+(function () {
+  const f = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (t, ...a) {
+    if (String(t).startsWith('ວັນທີ: ')) return;
+    return f.call(this, t, ...a);
+  };
+})();
+</script>
 
 </body>
 </html>
