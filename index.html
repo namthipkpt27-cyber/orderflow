@@ -5992,6 +5992,159 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   });
 })();
 </script>
+<script>
+// ===== ພິມຫຼາຍອໍເດີ: ລາຍລະອຽດ + ແຖບທີ່ຢູ່ + COD =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const E = escapeHtml;
+  const list = $('bp-list'), panel = $('ah-bprint');
+  if (!list || !panel) return;
+  const open = new Set();
+  let filter = 'all';
+
+  const hasAddr = o => !!(o.address && o.address.trim());
+  const match = o => filter === 'all' || (filter === 'yes') === hasAddr(o);
+  const byId = id => orders.find(o => o.id === id);
+  const cards = () => [...list.querySelectorAll('[data-id]')];
+  const ticked = c => c.firstElementChild.firstElementChild.textContent.trim() === '✓';
+  const card = id => cards().find(c => c.dataset.id === id);
+  const line = (a, b) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>${a}</span><span style="white-space:nowrap">${b}</span></div>`;
+
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px';
+  list.before(bar);
+
+  function tabs() {
+    const all = cards().map(c => byId(c.dataset.id)).filter(Boolean);
+    const yes = all.filter(hasAddr).length;
+    bar.innerHTML = [['all', 'ທັງໝົດ', all.length], ['yes', 'ມີທີ່ຢູ່ແລ້ວ', yes], ['no', 'ຍັງບໍ່ມີທີ່ຢູ່', all.length - yes]]
+      .map(t => `<button type="button" data-f="${t[0]}" style="flex:1;border:0;border-radius:10px;padding:9px 6px;font:600 13px 'Noto Sans Lao',sans-serif;${filter === t[0] ? 'background:#2563eb;color:#fff' : 'background:#e8efff;color:#2563eb'}">${t[1]} (${t[2]})</button>`).join('');
+  }
+
+  function decorate() {
+    cards().forEach(c => {
+      const o = byId(c.dataset.id);
+      if (!o) return;
+      if (!match(o)) { c.style.display = 'none'; return; }
+      c.style.display = 'flex';
+      if (c.querySelector('.bx')) return;
+      c.style.flexDirection = 'column';
+      c.style.alignItems = 'stretch';
+
+      const has = hasAddr(o);
+      const strip = document.createElement('div');
+      strip.className = 'bx';
+      strip.style.cssText = `order:-1;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600;${has ? 'background:#dcfce7;color:#15803d' : 'background:#fee2e2;color:#b91c1c'}`;
+      strip.textContent = has ? '✓ ລູກຄ້າໃສ່ທີ່ຢູ່ແລ້ວ' : '! ຍັງບໍ່ມີທີ່ຢູ່';
+
+      const items = o.items || [];
+      const shown = open.has(o.id) ? items : items.slice(0, 3);
+      const sales = calculateOrderSales(o);
+      const dep = Math.max(0, Number(o.deposit) || 0);
+      const paid = o.payStatus === 'paid';
+      const due = Math.max(0, sales - dep);
+
+      const body = document.createElement('div');
+      body.innerHTML =
+        (has ? `<div class="ah-muted" style="white-space:pre-wrap;word-break:break-word">${E(o.address)}</div>` : '') +
+        shown.map(i => `<div style="display:flex;gap:10px;align-items:center;margin-top:8px">
+          ${i.image ? `<img src="${E(i.image)}" alt="" loading="lazy" style="width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none">` : '<div style="width:48px;height:48px;border-radius:8px;background:#e8efff;flex:none"></div>'}
+          <div style="flex:1;min-width:0;font-size:14px">${E(i.name || '-')}<div class="ah-muted">${i.variant ? E(i.variant) + ' ' : ''}x${Number(i.quantity) || 0}</div></div>
+          <span style="font-size:14px;white-space:nowrap">₭ ${fmt((Number(i.quantity) || 0) * (Number(i.price) || 0))}</span></div>`).join('') +
+        (items.length > 3 ? `<button type="button" data-more style="border:0;background:none;color:#2563eb;font:600 13px 'Noto Sans Lao',sans-serif;padding:10px 0">${open.has(o.id) ? 'ຫຍໍ້ລົງ' : 'ເບິ່ງທັງໝົດ ' + items.length + ' ລາຍການ'}</button>` : '') +
+        `<div style="border-top:1px solid #dbe5ff;margin-top:8px;padding-top:8px">
+          ${line('ຄ່າສິນຄ້າ', '₭ ' + fmt(sales))}${dep ? line('ຫັກມັດຈຳ', '-₭ ' + fmt(dep)) : ''}
+        </div>` +
+        (paid ? '<div style="margin-top:8px;color:#15803d;font-weight:600;font-size:14px">ຈ່າຍຄົບແລ້ວ ບໍ່ຕ້ອງເກັບ COD</div>'
+          : `<button type="button" data-cod aria-pressed="${!!o.cod}" style="width:100%;margin-top:8px;border-radius:12px;padding:11px;font:600 14px 'Noto Sans Lao',sans-serif;border:1px solid #fdba74;${o.cod ? 'background:#ffedd5;color:#c2410c' : 'background:#fff;color:#475569'}">${o.cod ? '✓ ' : ''}ເກັບເງິນປາຍທາງ (COD) ₭ ${fmt(due)}</button>`);
+      body.className = 'bx';
+      c.append(strip, body);
+    });
+    tabs();
+  }
+
+  // ເອົາຕິກອອກຈາກອໍເດີທີ່ຖືກເຊື່ອງ ຈະໄດ້ບໍ່ພິມຜິດ
+  bar.onclick = e => {
+    const b = e.target.closest('[data-f]');
+    if (!b) return;
+    filter = b.dataset.f;
+    cards().filter(c => ticked(c) && !match(byId(c.dataset.id))).map(c => c.dataset.id)
+      .forEach(id => card(id).click());
+    decorate();
+  };
+
+  panel.addEventListener('click', e => {
+    if (filter === 'all' || !e.target.closest('#bp-sel')) return;
+    e.stopPropagation();
+    const ids = cards().filter(c => match(byId(c.dataset.id))).map(c => c.dataset.id);
+    const all = ids.every(id => ticked(card(id)));
+    ids.forEach(id => { if (all || !ticked(card(id))) card(id).click(); });
+  }, true);
+
+  list.addEventListener('click', async e => {
+    const cod = e.target.closest('[data-cod]');
+    const more = e.target.closest('[data-more]');
+    if (!cod && !more) return;
+    e.stopPropagation();
+    const id = e.target.closest('[data-id]').dataset.id;
+    const o = byId(id);
+    if (cod) {
+      o.cod = !o.cod;
+      renderOrders();
+      await saveOrder(o);
+    } else {
+      if (open.has(id)) open.delete(id); else open.add(id);
+      card(id).querySelectorAll('.bx').forEach(x => x.remove());
+      decorate();
+    }
+  });
+
+  new MutationObserver(decorate).observe(list, { childList: true });
+  decorate();
+})();
+</script>
+<script>
+// ===== ກຣາຟຍອດຂາຍລາຍເດືອນ ໃນໜ້າລາຍງານ =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const page = $('ah-summary');
+  if (!page) return;
+  const box = document.createElement('div');
+  box.className = 'ah-row';
+  box.style.display = 'block';
+  page.appendChild(box);
+
+  function draw() {
+    if ($('ah-s').textContent.startsWith('•')) {
+      box.innerHTML = '<div class="ah-muted" style="text-align:center">ແຕະປຸ່ມດ້ານເທິງ ເພື່ອສະແດງກຣາຟ</div>';
+      return;
+    }
+    const now = new Date();
+    const months = [5, 4, 3, 2, 1, 0].map(n => new Date(now.getFullYear(), now.getMonth() - n, 1));
+    const same = (d, m) => d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth();
+    const sum = (m, maxDay) => orders.reduce((s, o) => {
+      const d = new Date(o.createdAt);
+      return o.status !== 'Cancelled' && same(d, m) && d.getDate() <= maxDay ? s + calculateOrderSales(o) : s;
+    }, 0);
+    const vals = months.map(m => sum(m, 31));
+    const top = Math.max(1, ...vals);
+    const cur = vals[5], prev = sum(months[4], now.getDate());
+    const pct = prev ? Math.round((cur - prev) / prev * 100) : null;
+    const note = pct === null ? '<span class="ah-muted">ເດືອນກ່ອນຍັງບໍ່ມີຍອດໃຫ້ທຽບ</span>'
+      : `<span style="color:${pct >= 0 ? '#15803d' : '#dc2626'};font-weight:600">${pct >= 0 ? '▲ ຂຶ້ນ ' : '▼ ລົງ '}${Math.abs(pct)}%</span> <span class="ah-muted">ທຽບກັບວັນທີ 1–${now.getDate()} ຂອງເດືອນກ່ອນ</span>`;
+    box.innerHTML = `<div class="ah-muted">ຍອດຂາຍເດືອນນີ້</div>
+      <div style="font-size:22px;font-weight:700">₭ ${fmt(cur)}</div><div style="font-size:13px">${note}</div>` +
+      months.map((m, i) => `<div style="margin-top:10px">
+        <div style="display:flex;justify-content:space-between;font-size:12px"><span>ເດືອນ ${m.getMonth() + 1}/${m.getFullYear()}</span><b>₭ ${fmt(vals[i])}</b></div>
+        <div style="height:10px;border-radius:5px;background:#eef2ff"><div style="height:10px;border-radius:5px;width:${vals[i] / top * 100}%;background:${i === 5 ? '#2563eb' : '#94a3b8'}"></div></div></div>`).join('');
+  }
+
+  const _eye = window.ahToggleEye;
+  window.ahToggleEye = function () { _eye(); draw(); };
+  const _s = window.ahShow;
+  window.ahShow = function (n) { _s.apply(this, arguments); if (n === 'summary') draw(); };
+})();
+</script>
 
 </body>
 </html>
