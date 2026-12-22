@@ -699,8 +699,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 const matchesFilter = activeFilter === 'All' || order.status === activeFilter;
                 const matchesSearch = order.id.toLowerCase().includes(searchVal) ||
                     (order.customerName && order.customerName.toLowerCase().includes(searchVal)) ||
-                    (order.customerPhone && order.customerPhone.toLowerCase().includes(searchVal));
-                
+                    (order.customerPhone && order.customerPhone.toLowerCase().includes(searchVal)) ||
+                    (order.items || []).some(i => ((i.name || '') + ' ' + (i.variant || '')).toLowerCase().includes(searchVal));
+
+            
                 let matchesDate = true;
                 if (order.createdAt) {
                     const orderDateStr = order.createdAt.split('T')[0];
