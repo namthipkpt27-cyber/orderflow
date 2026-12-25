@@ -56,8 +56,8 @@ a,button{font:inherit;cursor:pointer}
 <script>
 // ===== ແກ້ຂໍ້ມູນຮ້ານຢູ່ບ່ອນນີ້ =====
 const SHOP_NAME = 'Wxter.shop';
-const WHATSAPP = '';   // ເຊັ່ນ '8562012345678'
-const FACEBOOK = '';   // ເຊັ່ນ 'https://www.facebook.com/yourpage'
+const WHATSAPP = '8562078624949';
+const FACEBOOK = 'https://www.facebook.com/share/1TDjonrW9m/?mibextid=wwXIfr';
 // ====================================
 
 const SUPABASE_URL = 'https://tcdrbajzopirxtkfhtsp.supabase.co';
@@ -93,6 +93,7 @@ async function loadStock() {
         const a = el('a', 'ສັ່ງຊື້');
         a.href = waUrl('ສະບາຍດີ ຕ້ອງການສັ່ງ: ' + p.name + ' (' + price + ')');
         info.append(a);
+        card.onclick = () => { location.href = a.href; };
       }
       card.append(pic, info);
       $('list').append(card);
@@ -113,15 +114,5 @@ $('share').onclick = async () => {
   } catch (e) {}
 };
 </script>
-  <div style="display:flex;gap:10px;padding:16px">
-  <a href="https://wa.me/8562078624949"
-     style="flex:1;text-align:center;padding:14px;border-radius:10px;background:#25D366;color:#fff;text-decoration:none">
-    WhatsApp
-  </a>
-  <a href="https://www.facebook.com/share/1TDjonrW9m/?mibextid=wwXIfr"
-     style="flex:1;text-align:center;padding:14px;border-radius:10px;background:#1877F2;color:#fff;text-decoration:none">
-    เพจร้าน
-  </a>
-</div>
 </body>
 </html>
