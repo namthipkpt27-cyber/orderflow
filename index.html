@@ -6574,5 +6574,25 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   }
 })();
 </script>
+<script>
+// ===== ປຸ່ມຈອງສິນຄ້າລໍຖ້າເຂົ້າ ໃນໜ້າຕ່າງບວກ/ແກ້ໄຂອໍເດີ =====
+(function () {
+  const modal = document.getElementById('orderModal');
+  if (!modal) return;
+
+  const ensureBox = () => {
+    if (modal.querySelector('#in-order-reserve-bar')) return;
+    const host = modal.querySelector('.modal-body, form, .items-wrap') || modal;
+    const bar = document.createElement('div');
+    bar.id = 'in-order-reserve-bar';
+    bar.style.cssText = 'margin:10px 0;padding:10px;border:1px dashed #f59e0b;border-radius:12px;background:#fffbeb;font-size:13px';
+    bar.innerHTML = '<b>ສິນຄ້າລໍຖ້າເຂົ້າ:</b> ເປີດເມນູ <i>ສິນຄ້າລໍຖ້າເຂົ້າ</i> ເພື່ອກົດ -1 ຈອງ ແຍກຈາກສະຕັອກພ້ອມສົ່ງ (ຍັງບໍ່ໄດ້ເຊື່ອມຕັດອໍເດີອັດຕະໂນມັດ)';
+    host.appendChild(bar);
+  };
+
+  new MutationObserver(ensureBox).observe(modal, { childList: true, subtree: true, attributes: true });
+  ensureBox();
+})();
+</script>    
 </body>
 </html>
