@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wxter.shop</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--ink:#1b2142;--mute:#66708f;--blue:#1d5ed7;--sky:#e6f0ff;--green:#127a46}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(#dbe9ff,#f4f7ff 320px);color:var(--ink);font-family:'Noto Sans Lao',sans-serif;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px))}
+main{max-width:440px;margin:0 auto}
+header{text-align:center;margin-bottom:24px}
+#logo{width:112px;height:112px;border-radius:50%;object-fit:cover;background:#fff;border:4px solid #fff}
+h1{margin:10px 0 0;font-size:24px}
+a,button{font:inherit;cursor:pointer}
+.link{display:block;width:100%;text-align:left;text-decoration:none;border:0;border-radius:20px;padding:16px 18px;margin-bottom:12px;background:#fff;color:var(--ink)}
+.link b{display:block;font-size:17px}
+.link span{font-size:13px;opacity:.8}
+.wa{background:var(--green);color:#fff}
+.stock{background:var(--blue);color:#fff}
+#share{display:block;margin:16px auto 0;border:0;background:none;color:var(--blue);padding:10px}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.item img,.noimg{width:100%;aspect-ratio:1;object-fit:cover;background:var(--sky)}
+.item div.info{padding:10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.item small{color:var(--mute)}
+.item a{margin-top:auto;text-align:center;text-decoration:none;background:var(--green);color:#fff;border-radius:10px;padding:9px;font-size:13px}
+#back{border:0;background:#fff;border-radius:12px;padding:8px 14px;margin-bottom:12px}
+#msg{text-align:center;color:var(--mute);padding:24px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img id="logo" src="watermarked_img_18120854587733859945.jpg" alt="">
+    <h1 id="name"></h1>
+  </header>
+
+  <section id="home">
+    <button class="link stock" id="openStock"><b>ສິນຄ້າພ້ອມສົ່ງ</b><span>ເບິ່ງສິນຄ້າທີ່ມີໃນຮ້ານ</span></button>
+    <a class="link wa" id="wa"><b>ແຊັດ WhatsApp</b><span id="waNum"></span></a>
+    <a class="link" id="fb"><b>Facebook Page</b><span>ເບິ່ງເພຈຮ້ານ</span></a>
+    <button id="share">ແຊຣ໌ໜ້ານີ້</button>
+  </section>
+
+  <section id="stock" hidden>
+    <button id="back">‹ ກັບຄືນ</button>
+    <div id="msg"></div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+// ===== ແກ້ຂໍ້ມູນຮ້ານຢູ່ບ່ອນນີ້ =====
+const SHOP_NAME = 'Wxter.shop';
+const WHATSAPP = '';   // ເຊັ່ນ '8562012345678'
+const FACEBOOK = '';   // ເຊັ່ນ 'https://www.facebook.com/yourpage'
+// ====================================
+
+const SUPABASE_URL = 'https://tcdrbajzopirxtkfhtsp.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_5bkb2MakZLOKOPnyO2lTWQ_yexhHX4G';
+const $ = id => document.getElementById(id);
+const waUrl = text => 'https://wa.me/' + WHATSAPP + (text ? '?text=' + encodeURIComponent(text) : '');
+
+$('name').textContent = SHOP_NAME;
+$('logo').onerror = () => { $('logo').hidden = true; };
+if (WHATSAPP) { $('wa').href = waUrl(); $('waNum').textContent = '0' + WHATSAPP.replace(/^856/, ''); }
+else $('wa').hidden = true;
+if (FACEBOOK) $('fb').href = FACEBOOK; else $('fb').hidden = true;
+
+function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
+
+async function loadStock() {
+  $('msg').textContent = 'ກຳລັງໂຫຼດ...';
+  $('list').textContent = '';
+  try {
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, storageKey: 'shop-public' } });
+    const { data, error } = await db.rpc('public_stock');
+    if (error) throw error;
+    $('msg').textContent = data.length ? '' : 'ຕອນນີ້ຍັງບໍ່ມີສິນຄ້າພ້ອມສົ່ງ';
+    data.forEach(p => {
+      const card = el('article'); card.className = 'item';
+      let pic;
+      if (p.image) { pic = el('img'); pic.src = p.image; pic.alt = p.name; pic.loading = 'lazy'; }
+      else { pic = el('div'); pic.className = 'noimg'; }
+      const info = el('div'); info.className = 'info';
+      const price = '₭ ' + Number(p.price || 0).toLocaleString('en-US');
+      info.append(el('b', p.name), el('span', price), el('small', 'ເຫຼືອ ' + p.qty));
+      if (WHATSAPP) {
+        const a = el('a', 'ສັ່ງຊື້');
+        a.href = waUrl('ສະບາຍດີ ຕ້ອງການສັ່ງ: ' + p.name + ' (' + price + ')');
+        info.append(a);
+      }
+      card.append(pic, info);
+      $('list').append(card);
+    });
+  } catch (e) {
+    console.error(e);
+    $('msg').textContent = 'ໂຫຼດສິນຄ້າບໍ່ໄດ້ ກະລຸນາກັບຄືນ ແລ້ວລອງໃໝ່';
+  }
+}
+
+function show(stock) { $('home').hidden = stock; $('stock').hidden = !stock; if (stock) loadStock(); }
+$('openStock').onclick = () => show(true);
+$('back').onclick = () => show(false);
+$('share').onclick = async () => {
+  try {
+    if (navigator.share) await navigator.share({ title: SHOP_NAME, url: location.href });
+    else { await navigator.clipboard.writeText(location.href); $('share').textContent = 'ກັອບລິ້ງແລ້ວ'; }
+  } catch (e) {}
+};
+</script>
+</body>
+</html>
