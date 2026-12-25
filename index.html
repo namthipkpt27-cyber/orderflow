@@ -6575,23 +6575,82 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
 })();
 </script>
 <script>
-// ===== ລຶບກ່ອງເກົ່າ ແລະ ວາງປຸ່ມສິນຄ້າລໍຖ້າເຂົ້າ ໃນ Modal ຝັ່ງຊ້າຍ =====
 (function () {
-  function place() {
-    const oldBar = document.getElementById('in-order-reserve-bar');
-    const stockBtn = [...document.querySelectorAll('button')].find(
-      b => (b.textContent || '').includes('ເລືອກຈາກສິນຄ້າພ້ອມສົ່ງ') && b.offsetParent !== null
-    );
-    if (!stockBtn) {
-      if (oldBar) oldBar.remove();
+  function openIncomingPicker(stockBtn) {
+    const list = Array.isArray(window.__incoming) ? window.__incoming : [];
+    const old = document.getElementById('of-in-picker');
+    if (old) old.remove();
+
+    const box = document.createElement('div');
+    box.id = 'of-in-picker';
+    box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML = `
+      <div style="background:#fff;width:100%;max-width:440px;max-height:80vh;overflow:auto;border-radius:16px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.25)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <b>ເລືອກສິນຄ້າລໍຖ້າເຂົ້າ (-1 ຈອງ)</b>
+          <button type="button" id="of-in-close" style="border:0;background:#f1f5f9;border-radius:8px;padding:4px 10px">✕</button>
+        </div>
+        <div id="of-in-list" style="display:grid;gap:8px"></div>
+      </div>`;
+
+    document.body.appendChild(box);
+    box.querySelector('#of-in-close').onclick = () => box.remove();
+
+    const wrap = box.querySelector('#of-in-list');
+    if (!list.length) {
+      wrap.innerHTML = '<div style="color:#64748b;font-size:13px">ບໍ່ພົບລາຍການສິນຄ້າລໍຖ້າເຂົ້າ (ຫຼື ຍັງບໍ່ໄດ້ເປີດໜ້າ ສິນຄ້າລໍຖ້າເຂົ້າ ກ່ອນ)</div>';
       return;
     }
 
-    const host = stockBtn.parentElement;
-    if (!host) return;
+    list.forEach((it) => {
+      const qty = Number(it.qty || 0);
+      const reserved = Number(it.reserved || 0);
+      const avail = Math.max(0, qty - reserved);
+      const row = document.createElement('div');
+      row.style.cssText = 'border:1px solid #e2e8f0;border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px';
+      row.innerHTML = `
+        <div>
+          <div style="font-weight:600">${it.name || 'ສິນຄ້າ'}</div>
+          <div style="font-size:12px;color:#64748b">ວ່າງ ${avail} · ຈອງແລ້ວ ${reserved}</div>
+        </div>
+        <button type="button" style="background:#f59e0b;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-weight:600" ${avail <= 0 ? 'disabled' : ''}>
+          +1 ໃສ່ອໍເດີ
+        </button>`;
 
-    if (oldBar && !host.contains(oldBar)) oldBar.remove();
-    if (host.querySelector('[data-in-reserve-btn]')) return;
+      row.querySelector('button').onclick = () => {
+        // ກົດປຸ່ມ + ເພີ່ມສິນຄ້າ ໃນ modal ກ່ອນ ຖ້າມີ
+        const modal = stockBtn.closest('[role="dialog"], .modal, div[style*="position:fixed"], div[style*="position: fixed"]') || document;
+        const addBtn = [...modal.querySelectorAll('button')].find(b => (b.textContent || '').includes('+ ເພີ່ມສິນຄ້າ'));
+        if (addBtn) addBtn.click();
+
+        // ຕື່ມຂໍ້ມູນແຖວສຸດທ້າຍ (ຊື່, ຕົ້ນທຶນ, ລາຄາ)
+        setTimeout(() => {
+          const rows = modal.querySelectorAll('table tbody tr, .order-item-row, [data-item-row]');
+          const last = rows[rows.length - 1];
+          if (last) {
+            const inputs = last.querySelectorAll('input[type="text"], input:not([type]), input[type="number"]');
+            if (inputs[0]) { inputs[0].value = it.name || ''; inputs[0].dispatchEvent(new Event('input', { bubbles: true })); }
+            if (inputs[2] && it.cost != null) { inputs[2].value = it.cost; inputs[2].dispatchEvent(new Event('input', { bubbles: true })); }
+            if (inputs[3] && it.price != null) { inputs[3].value = it.price; inputs[3].dispatchEvent(new Event('input', { bubbles: true })); }
+          }
+        }, 80);
+
+        // ຕັດຍອດຈອງ -1 ຜ່ານ helper ຖ້າມີ
+        if (typeof window.__reserveIncoming === 'function') {
+          window.__reserveIncoming(it.id, 1);
+        }
+        box.remove();
+      };
+      wrap.appendChild(row);
+    });
+  }
+
+  function place() {
+    const stockBtn = [...document.querySelectorAll('button')].find(
+      b => (b.textContent || '').includes('ເລືອກຈາກສິນຄ້າພ້ອມສົ່ງ') && b.offsetParent !== null
+    );
+    if (!stockBtn || !stockBtn.parentElement) return;
+    if (stockBtn.parentElement.querySelector('[data-in-reserve-btn]')) return;
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -6599,13 +6658,7 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
     btn.className = 'ah-btn';
     btn.textContent = 'ສິນຄ້າລໍຖ້າເຂົ້າ (ຈອງ / ຈັດການ)';
     btn.style.cssText = 'margin-top:8px;width:100%;background:#f59e0b;color:#fff;padding:9px 12px;border-radius:10px';
-    btn.onclick = () => {
-      const dialog = stockBtn.closest('[role="dialog"], .modal, div[style*="position:fixed"], div[style*="position: fixed"]');
-      const closeBtn = dialog && [...dialog.querySelectorAll('button')].find(b => (b.textContent || '').trim() === '×');
-      if (closeBtn) closeBtn.click();
-      if (typeof window.ahShow === 'function') window.ahShow('incoming');
-    };
-
+    btn.onclick = () => openIncomingPicker(stockBtn);
     stockBtn.insertAdjacentElement('afterend', btn);
   }
 
