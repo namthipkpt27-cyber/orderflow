@@ -6575,24 +6575,43 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
 })();
 </script>
 <script>
-// ===== ປຸ່ມຈອງສິນຄ້າລໍຖ້າເຂົ້າ ໃນໜ້າຕ່າງບວກ/ແກ້ໄຂອໍເດີ =====
+// ===== ລຶບກ່ອງເກົ່າ ແລະ ວາງປຸ່ມສິນຄ້າລໍຖ້າເຂົ້າ ໃນ Modal ຝັ່ງຊ້າຍ =====
 (function () {
-  const modal = document.getElementById('orderModal');
-  if (!modal) return;
+  function place() {
+    const oldBar = document.getElementById('in-order-reserve-bar');
+    const stockBtn = [...document.querySelectorAll('button')].find(
+      b => (b.textContent || '').includes('ເລືອກຈາກສິນຄ້າພ້ອມສົ່ງ') && b.offsetParent !== null
+    );
+    if (!stockBtn) {
+      if (oldBar) oldBar.remove();
+      return;
+    }
 
-  const ensureBox = () => {
-    if (modal.querySelector('#in-order-reserve-bar')) return;
-    const host = modal.querySelector('.modal-body, form, .items-wrap') || modal;
-    const bar = document.createElement('div');
-    bar.id = 'in-order-reserve-bar';
-    bar.style.cssText = 'margin:10px 0;padding:10px;border:1px dashed #f59e0b;border-radius:12px;background:#fffbeb;font-size:13px';
-    bar.innerHTML = '<b>ສິນຄ້າລໍຖ້າເຂົ້າ:</b> ເປີດເມນູ <i>ສິນຄ້າລໍຖ້າເຂົ້າ</i> ເພື່ອກົດ -1 ຈອງ ແຍກຈາກສະຕັອກພ້ອມສົ່ງ (ຍັງບໍ່ໄດ້ເຊື່ອມຕັດອໍເດີອັດຕະໂນມັດ)';
-    host.appendChild(bar);
-  };
+    const host = stockBtn.parentElement;
+    if (!host) return;
 
-  new MutationObserver(ensureBox).observe(modal, { childList: true, subtree: true, attributes: true });
-  ensureBox();
+    if (oldBar && !host.contains(oldBar)) oldBar.remove();
+    if (host.querySelector('[data-in-reserve-btn]')) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('data-in-reserve-btn', '1');
+    btn.className = 'ah-btn';
+    btn.textContent = 'ສິນຄ້າລໍຖ້າເຂົ້າ (ຈອງ / ຈັດການ)';
+    btn.style.cssText = 'margin-top:8px;width:100%;background:#f59e0b;color:#fff;padding:9px 12px;border-radius:10px';
+    btn.onclick = () => {
+      const dialog = stockBtn.closest('[role="dialog"], .modal, div[style*="position:fixed"], div[style*="position: fixed"]');
+      const closeBtn = dialog && [...dialog.querySelectorAll('button')].find(b => (b.textContent || '').trim() === '×');
+      if (closeBtn) closeBtn.click();
+      if (typeof window.ahShow === 'function') window.ahShow('incoming');
+    };
+
+    stockBtn.insertAdjacentElement('afterend', btn);
+  }
+
+  new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
+  place();
 })();
-</script>    
+</script>
 </body>
 </html>
