@@ -6258,6 +6258,266 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   setTimeout(refresh, 5000);
 })();
 </script>
+<script>
+// ===== ສິນຄ້າກຳລັງມາ (ສັ່ງແລ້ວ ຍັງບໍ່ຮອດ) =====
+(function () {
+  const $ = id => document.getElementById(id);
+  const IID = '__incoming__', BUCKET = 'order-images';
+  const wrap = document.querySelector('#appHome .wrap');
+  if (!wrap) return;
+  let items = [];
+  const E = escapeHtml;
+  const num = v => Math.max(0, parseFloat(v) || 0);
+  const cur = () => orders.find(o => o.id === currentEditingOrderId);
+  const IN = 'width:100%;box-sizing:border-box;border:1px solid #dbe5ff;border-radius:12px;padding:10px;font-size:16px;font-family:inherit;margin-bottom:8px';
+
+  // ຈຳນວນທີ່ລູກຄ້າຈອງ ນັບຈາກອໍເດີຈິງ (ລຶບ/ຍົກເລີກອໍເດີ ຈຳນວນຄືນເອງ)
+  const sold = id => orders.reduce((s, o) => o.status === 'Cancelled' ? s :
+    s + (o.items || []).reduce((a, i) => a + (i.incId === id ? num(i.quantity) : 0), 0), 0);
+  const left = x => num(x.qty) - sold(x.id);
+
+  async function fetchItems() {
+    const { data, error } = await db.from('lao_orders').select('data').eq('id', IID).maybeSingle();
+    if (error) return false;
+    items = (data && data.data && data.data.items) || [];
+    return true;
+  }
+
+  // ໂຫຼດຄ່າລ່າສຸດກ່ອນແກ້ທຸກຄັ້ງ ກັນທັບຂໍ້ມູນຈາກເຄື່ອງອື່ນ
+  let chain = Promise.resolve();
+  function mutate(fn) {
+    const p = chain.then(async () => {
+      if (!currentUser || !db || !(await fetchItems())) { showToast('ເຊື່ອມຕໍ່ບໍ່ໄດ້ ລອງໃໝ່'); return false; }
+      fn();
+      const { error } = await db.from('lao_orders').upsert(
+        { id: IID, user_id: currentUser.id, data: { id: IID, items: items } },
+        { onConflict: 'user_id,id' });
+      if (error) { showToast('ບັນທຶກບໍ່ສຳເລັດ: ' + error.message); return false; }
+      render();
+      return true;
+    });
+    chain = p.catch(() => {});
+    return p;
+  }
+
+  const panel = document.createElement('div');
+  panel.style.cssText = 'display:none;padding-bottom:110px';
+  panel.innerHTML = `
+    <div class="ah-head"><button class="ah-back" onclick="ahShow('home')">‹</button><h2>ສິນຄ້າກຳລັງມາ</h2></div>
+    <div class="ah-row" style="display:block">
+      <input id="in-name" type="text" placeholder="ຊື່ສິນຄ້າ" style="${IN}">
+      <input id="in-price" type="number" min="0" placeholder="ລາຄາຂາຍ (ກີບ)" style="${IN}">
+      <input id="in-cost" type="number" min="0" placeholder="ຕົ້ນທຶນ (ກີບ)" style="${IN}">
+      <input id="in-qty" type="number" min="1" placeholder="ຈຳນວນທີ່ສັ່ງ" style="${IN}">
+      <button class="ah-btn" id="in-add" style="width:100%;padding:12px">ເພີ່ມສິນຄ້າ</button>
+    </div>
+    <div class="ah-muted" style="margin:0 2px 8px">ແຕະຮູບກ້ອງ ເພື່ອເພີ່ມ ຫຼື ປ່ຽນຮູບ</div>
+    <div id="in-list" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>`;
+  wrap.appendChild(panel);
+
+  const pic = (x, h) => x.image
+    ? `<img src="${E(x.image)}" loading="lazy" style="width:100%;height:${h}px;object-fit:cover;display:block">`
+    : `<div style="height:${h}px;background:#e8efff;color:#2563eb;display:grid;place-items:center;font-size:24px"><i class="fa-solid fa-camera"></i></div>`;
+
+  const field = (label, f, x) => `<label style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px"><span class="ah-muted">${label}</span><input type="number" min="0" value="${num(x[f])}" data-f="${f}" data-id="${x.id}" style="width:88px;text-align:right;border:1px solid #dbe5ff;border-radius:8px;padding:5px;font-size:13px"></label>`;
+
+  function render() {
+    $('in-list').innerHTML = items.length ? items.map(x => {
+      const l = left(x);
+      return `<div style="background:#fff;border:1px solid #dbe5ff;border-radius:16px;overflow:hidden">
+        <label style="display:block;cursor:pointer">${pic(x, 110)}<input type="file" accept="image/*" data-img="${x.id}" style="display:none"></label>
+        <div style="padding:8px 10px">
+          <div style="font-weight:600;font-size:14px">${E(x.name)}</div>
+          <div style="font-size:13px;margin:4px 0;color:${l > 0 ? '#059669' : '#dc2626'}">ຈອງແລ້ວ ${sold(x.id)} · ${l < 0 ? 'ເກີນ ' + -l : 'ເຫຼືອ ' + l}</div>
+          ${field('ສັ່ງ', 'qty', x)}${field('ລາຄາຂາຍ', 'price', x)}${field('ຕົ້ນທຶນ', 'cost', x)}
+          <button class="ah-btn" data-come="${x.id}" style="width:100%;margin-top:6px;background:#16a34a">ມາຮອດແລ້ວ</button>
+          <button class="ah-btn" data-del="${x.id}" style="width:100%;margin-top:6px;background:#fee2e2;color:#dc2626">ລຶບ</button>
+        </div></div>`;
+    }).join('') : '<div class="ah-empty" style="grid-column:1/-1">ຍັງບໍ່ມີສິນຄ້າກຳລັງມາ</div>';
+  }
+
+  $('in-add').onclick = async () => {
+    const name = $('in-name').value.trim(), qty = num($('in-qty').value);
+    if (!name || !qty) { showToast('ໃສ່ຊື່ ແລະ ຈຳນວນກ່ອນ'); return; }
+    const x = { id: Date.now(), name: name, price: num($('in-price').value), cost: num($('in-cost').value), qty: qty, image: '' };
+    const btn = $('in-add');
+    btn.disabled = true;
+    if (await mutate(() => items.push(x))) ['in-name', 'in-price', 'in-cost', 'in-qty'].forEach(k => { $(k).value = ''; });
+    btn.disabled = false;
+  };
+
+  function resize(file) {
+    return new Promise((ok, no) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const s = Math.min(1, 800 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => b ? ok(b) : no(new Error('resize')), 'image/jpeg', 0.8);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); no(new Error('read')); };
+      img.src = url;
+    });
+  }
+
+  $('in-list').addEventListener('change', async e => {
+    const t = e.target;
+    if (t.dataset.f) {
+      const v = num(t.value);
+      await mutate(() => { const x = items.find(i => i.id == t.dataset.id); if (x) x[t.dataset.f] = v; });
+      return;
+    }
+    const f = t.files && t.files[0];
+    if (!f || !currentUser) return;
+    const id = t.dataset.img;
+    showToast('ກຳລັງອັບໂຫຼດຮູບ...');
+    try {
+      const path = currentUser.id + '/incoming/' + Date.now() + '.jpg';
+      const up = await db.storage.from(BUCKET).upload(path, await resize(f), { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const url = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      await mutate(() => { const x = items.find(i => i.id == id); if (x) x.image = url; });
+    } catch (err) { showToast('ອັບໂຫຼດຮູບບໍ່ສຳເລັດ'); }
+  });
+
+  // ມາຮອດແລ້ວ: ສ່ວນທີ່ເຫຼືອເຂົ້າສະຕັອກພ້ອມສົ່ງ, ອໍເດີທີ່ຈອງຖືກຕິກວ່າມາແລ້ວ
+  async function arrive(id) {
+    const stk = window.__stk;
+    if (!stk || !window.__ordersLoaded || !(await fetchItems())) { showToast('ຂໍ້ມູນຍັງບໍ່ພ້ອມ ລອງໃໝ່'); return; }
+    const x = items.find(i => i.id === id);
+    if (!x) { render(); return; }
+    const rest = Math.max(0, left(x));
+    if (!confirm('"' + x.name + '" ມາຮອດຄົບແລ້ວ? ເຫຼືອ ' + rest + ' ຊິ້ນ ຈະຍ້າຍໄປສິນຄ້າພ້ອມສົ່ງ')) return;
+
+    const stock = stk.get();
+    if (!stock.some(s => s.id === x.id)) {
+      const s = { id: x.id, name: x.name, price: num(x.price), cost: num(x.cost), qty: rest, image: x.image || '' };
+      stock.push(s);
+      if (!(await stk.flush())) {
+        const n = stk.get().findIndex(i => i.id === x.id);
+        if (n >= 0) stk.get().splice(n, 1);
+        stk.render();
+        return;
+      }
+    }
+    for (const o of orders.slice()) {
+      const mine = (o.items || []).filter(i => i.incId === x.id);
+      if (!mine.length) continue;
+      mine.forEach(i => {
+        i.stockId = x.id;
+        delete i.incId;
+        if (o.status !== 'Cancelled') i.arrived = true;
+      });
+      if ((o.status === 'Sourcing' || o.status === 'Shipping') && o.items.every(i => i.arrived)) o.status = 'Arrived';
+      await saveOrder(o);
+    }
+    await mutate(() => { items = items.filter(i => i.id !== x.id); });
+    stk.render();
+    renderOrders();
+    showToast('ຍ້າຍໄປສິນຄ້າພ້ອມສົ່ງແລ້ວ');
+  }
+
+  $('in-list').addEventListener('click', async e => {
+    const c = e.target.closest('[data-come]'), d = e.target.closest('[data-del]');
+    if (c) {
+      c.disabled = true;
+      await arrive(Number(c.dataset.come));
+      c.disabled = false;
+    } else if (d) {
+      const id = Number(d.dataset.del), x = items.find(i => i.id === id);
+      if (!x) return;
+      const n = sold(id);
+      if (!confirm('ລຶບ "' + x.name + '"?' + (n ? ' ມີລູກຄ້າຈອງແລ້ວ ' + n + ' ຊິ້ນ' : ''))) return;
+      await mutate(() => { items = items.filter(i => i.id !== id); });
+    }
+  });
+
+  // ---------- ເລືອກໃນຟອມອໍເດີ ----------
+  function picker() {
+    const g = $('incGrid');
+    if (!g) return;
+    g.innerHTML = items.length ? items.map(x => {
+      const l = left(x);
+      return `<div data-pick="${x.id}" style="background:#fff;border:1px solid #fde68a;border-radius:12px;overflow:hidden;cursor:pointer;${l > 0 ? '' : 'opacity:.45'}">
+        ${pic(x, 80)}
+        <div style="padding:6px 8px;font-size:12px"><b>${E(x.name)}</b><div>₭ ${fmt(num(x.price))}</div>
+        <div style="color:${l > 0 ? '#059669' : '#dc2626'}">${l > 0 ? 'ເຫຼືອ ' + l : 'ຈອງໝົດແລ້ວ'}</div></div></div>`;
+    }).join('') : '<div class="text-xs text-slate-400">ຍັງບໍ່ມີສິນຄ້າກຳລັງມາ</div>';
+  }
+
+  function ensureUI() {
+    if ($('incBox')) return;
+    const after = $('stkBox') || document.querySelector('button[onclick="addOrderItem()"]').parentElement;
+    const box = document.createElement('div');
+    box.id = 'incBox';
+    box.className = 'mb-2';
+    box.innerHTML = `<button type="button" id="incBtn" class="w-full text-xs bg-amber-50 text-amber-700 font-semibold px-3 py-2 rounded-lg"><i class="fa-solid fa-ship"></i> ເລືອກຈາກສິນຄ້າກຳລັງມາ</button>
+      <div id="incGrid" style="display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:260px;overflow-y:auto;margin-top:8px"></div>`;
+    after.after(box);
+    $('incBtn').onclick = async () => {
+      const g = $('incGrid');
+      if (g.style.display !== 'none') { g.style.display = 'none'; return; }
+      g.style.display = 'grid';
+      await fetchItems();
+      picker();
+    };
+    $('incGrid').onclick = e => {
+      const c = e.target.closest('[data-pick]'), o = cur();
+      const x = c && items.find(i => i.id == c.dataset.pick);
+      if (!x || !o) return;
+      if (left(x) <= 0) { showToast('ສິນຄ້ານີ້ຈອງໝົດແລ້ວ'); return; }
+      const ex = o.items.find(i => i.incId === x.id);
+      if (ex) ex.quantity = num(ex.quantity) + 1;
+      else {
+        const item = { id: Date.now(), name: x.name, quantity: 1, cost: num(x.cost), price: num(x.price), incId: x.id, arrived: false };
+        if (x.image) item.image = x.image;
+        o.items.push(item);
+      }
+      renderModalItems(o.items);
+      handleAutoSave();
+      picker();
+    };
+  }
+
+  const _open = openEditModal;
+  openEditModal = function () { _open.apply(this, arguments); ensureUI(); picker(); };
+  const _rmi = renderModalItems;
+  renderModalItems = function () { _rmi.apply(this, arguments); picker(); };
+
+  const _lo = loadOrders;
+  loadOrders = async function () {
+    items = [];
+    await _lo.apply(this, arguments);
+    const i = orders.findIndex(o => o.id === IID);
+    if (i >= 0) { items = orders[i].items || []; orders.splice(i, 1); }
+  };
+
+  const _s = window.ahShow;
+  window.ahShow = function (n) {
+    _s.apply(this, arguments);
+    panel.style.display = n === 'incoming' ? 'block' : 'none';
+    if (n === 'incoming') { render(); fetchItems().then(ok => { if (ok) render(); }); }
+  };
+
+  // ປຸ່ມໃນໜ້າ "ລາຍການ" ຖັດຈາກ ສິນຄ້າພ້ອມສົ່ງ
+  const body = $('of-all-body');
+  function addTile() {
+    const ready = body && [...body.querySelectorAll('.of-item-label')].find(l => l.textContent === 'ສິນຄ້າພ້ອມສົ່ງ');
+    if (!ready || body.querySelector('#incTile')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'incTile';
+    b.className = 'of-item-btn';
+    b.innerHTML = '<span class="of-item-ic" style="background:#fef3c7;color:#b45309"><i class="fa-solid fa-ship"></i></span><span class="of-item-label">ສິນຄ້າກຳລັງມາ</span><span class="of-item-chev">›</span>';
+    b.onclick = () => ahShow('incoming');
+    ready.closest('.of-cat-grid').appendChild(b);
+  }
+  if (body) new MutationObserver(addTile).observe(body, { childList: true });
+  addTile();
+})();
+</script>
 
 </body>
 </html>
