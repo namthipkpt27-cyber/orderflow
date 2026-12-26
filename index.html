@@ -6518,6 +6518,92 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   addTile();
 })();
 </script>
+<script>
+// ===== ສຳຮອງທັງໝົດ + ກູ້ຄືນ =====
+(function () {
+  const BK_KEY = 'orderflow_last_backup';
+
+  async function allRows() {
+    const rows = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.from('lao_orders').select('id,data')
+        .order('id').range(from, from + 999);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < 1000) return rows;
+    }
+  }
+
+  const countOrders = rows => rows.filter(r => !String(r.id).startsWith('__')).length;
+
+  window.exportBackup = async function () {
+    if (!db || !currentUser) { showToast('ກະລຸນາເຂົ້າສູ່ລະບົບກ່ອນ'); return; }
+    try {
+      showToast('ກຳລັງສຳຮອງ...');
+      const rows = await allRows();
+      const file = { app: 'wxter-backup', date: new Date().toISOString(), rows: rows };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'wxter-backup-' + file.date.slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      try { localStorage.setItem(BK_KEY, file.date); } catch (e) {}
+      const warn = document.getElementById('hm-bk');
+      if (warn) warn.style.display = 'none';
+      showToast('ສຳຮອງແລ້ວ ' + countOrders(rows) + ' ອໍເດີ');
+    } catch (e) {
+      showToast('ສຳຮອງບໍ່ສຳເລັດ: ' + (e.message || e));
+    }
+  };
+
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.style.display = 'none';
+  document.body.appendChild(input);
+
+  input.onchange = async () => {
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f || !db || !currentUser) return;
+    let file;
+    try { file = JSON.parse(await f.text()); } catch (e) { file = null; }
+    if (!file || file.app !== 'wxter-backup' || !Array.isArray(file.rows) ||
+        !file.rows.every(r => r && r.id && r.data)) {
+      showToast('ໄຟລ໌ນີ້ບໍ່ແມ່ນໄຟລ໌ສຳຮອງ'); return;
+    }
+    if (!confirm('ກູ້ຄືນ ' + countOrders(file.rows) + ' ອໍເດີ ຈາກວັນທີ ' + String(file.date).slice(0, 10) +
+      ' ?\nຂໍ້ມູນ ແລະ ສະຕັອກ ຈະກັບເປັນຄືວັນນັ້ນ. ປິດແອັບໃນເຄື່ອງອື່ນກ່ອນ.')) return;
+    showToast('ກຳລັງກູ້ຄືນ...');
+    const rows = file.rows.map(r => ({ id: r.id, user_id: currentUser.id, data: r.data }));
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await db.from('lao_orders').upsert(rows.slice(i, i + 200), { onConflict: 'user_id,id' });
+      if (error) { alert('ກູ້ຄືນບໍ່ຄົບ: ' + error.message + '\nລອງກູ້ຄືນໄຟລ໌ເດີມອີກຄັ້ງ'); return; }
+    }
+    alert('ກູ້ຄືນສຳເລັດ');
+    location.reload();
+  };
+
+  // ປຸ່ມ "ກູ້ຄືນ" ໃນໜ້າ ລາຍການ ຖັດຈາກ ສຳຮອງຂໍ້ມູນ
+  const body = document.getElementById('of-all-body');
+  function addTile() {
+    const bk = body && [...body.querySelectorAll('.of-item-label')].find(l => l.textContent === 'ສຳຮອງຂໍ້ມູນ');
+    if (!bk || body.querySelector('#rsTile')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'rsTile';
+    b.className = 'of-item-btn';
+    b.innerHTML = '<span class="of-item-ic" style="background:#ede9fe;color:#7c3aed"><i class="fa-solid fa-upload"></i></span><span class="of-item-label">ກູ້ຄືນຂໍ້ມູນ</span><span class="of-item-chev">›</span>';
+    b.onclick = () => input.click();
+    bk.closest('.of-cat-grid').appendChild(b);
+  }
+  if (body) new MutationObserver(addTile).observe(body, { childList: true });
+  addTile();
+})();
+</script>
 
 </body>
 </html>
