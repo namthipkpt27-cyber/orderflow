@@ -6604,6 +6604,32 @@ if (/[a-zA-Z@]/.test(p || '')) return String(p).trim().replace(/^@/, '');
   addTile();
 })();
 </script>
+<style>
+/* ===== ໜ້າຫຼັກ: ເອົາ "ທັກຫາລູກຄ້າ" ອອກ ເພີ່ມ ພ້ອມສົ່ງ + ກຳລັງມາ ===== */
+#appHome .ah-grid .ah-tile[data-of-card="wa"]{display:none!important}
+#appHome .ah-grid .hm-x{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:0 0 12px;overflow:hidden;text-align:left;display:flex;flex-direction:column;cursor:pointer;font-family:inherit;box-shadow:0 4px 12px rgba(15,23,42,.05)}
+#appHome .hm-x .hm-xi{height:78px;display:grid;place-items:center;font-size:32px;color:#fff;margin-bottom:10px}
+</style>
+<script>
+(function () {
+  const grid = document.querySelector('#appHome .ah-grid');
+  if (!grid) return;
+  const make = (page, icon, color, title, sub) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hm-x';
+    b.innerHTML = '<div class="hm-xi" style="background:' + color + '"><i class="fa-solid ' + icon + '"></i></div>' +
+      '<div class="of-tile-title">' + title + '</div><div class="of-tile-sub">' + sub + '</div>';
+    b.onclick = () => ahShow(page);
+    return b;
+  };
+  const ready = make('stock', 'fa-warehouse', 'linear-gradient(135deg,#0284c7,#38bdf8)', 'ສິນຄ້າພ້ອມສົ່ງ', 'ເບິ່ງສະຕັອກສິນຄ້າ');
+  const coming = make('incoming', 'fa-ship', 'linear-gradient(135deg,#b45309,#f59e0b)', 'ສິນຄ້າກຳລັງມາ', 'ສັ່ງແລ້ວ ລໍຖ້າຮອດ');
+  const orderTile = grid.querySelector('.ah-tile[data-of-card="orders"]');
+  if (orderTile) orderTile.after(ready, coming);
+  else grid.append(ready, coming);
+})();
+</script>
 
 </body>
 </html>
